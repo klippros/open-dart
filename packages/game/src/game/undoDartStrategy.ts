@@ -1,4 +1,5 @@
-import { GameModeId, GameStatus } from '../types/gameMode'
+import { GameStatus } from '../types/gameMode'
+import { usesWholeVisitUndo } from './gameModeDefinitions'
 import type { GameSession } from '../types/gameSession'
 import type { DartThrow } from '../types/dart'
 import { ChallengeLegStatus } from '../types/match'
@@ -181,11 +182,7 @@ export const resolveUndoDartState = (
   turnIndex: number,
   pendingDarts: DartThrow[],
 ): UndoDartState | null => {
-  if (session.mode === GameModeId.Bob27) {
-    return undoLastVisitChronological(session, turnIndex, pendingDarts)
-  }
-
-  if (session.mode === GameModeId.ClaimTheBoard) {
+  if (usesWholeVisitUndo(session.mode)) {
     return undoLastVisitChronological(session, turnIndex, pendingDarts)
   }
 
