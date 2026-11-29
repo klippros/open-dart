@@ -2,10 +2,13 @@ import { describe, expect, it } from 'vitest'
 import { ChallengeLegEndMode } from '../types/match'
 import { DartMultiplier } from '../types/dart'
 import { GameModeId } from '../types/gameMode'
+import { BigNumbersRequiredHits } from '../types/bigNumbers'
+import { buildBigNumbersDartsForHitCount } from '../bigNumbers/buildBigNumbersDarts'
 import { createGameController } from './createSession'
 import { numberDart } from '../testHelpers'
 import { createChallengeConfig } from './challenge'
 import { createSoloHumanPlayer } from './playerFactory'
+import { usesWholeVisitUndo } from './gameModeDefinitions'
 
 describe('undoDartStrategy', () => {
   const recordVisit = (
@@ -166,5 +169,153 @@ describe('undoDartStrategy', () => {
     expect(undone.pendingDarts).toHaveLength(0)
     expect(undone.scoreboard.players[0]?.primaryScore).toBe(27)
     expect(undone.scoreboard.players[0]?.secondaryLabel).toBe('Target D1')
+  })
+
+  it('marks hit-count modes as whole-visit undo', () => {
+    expect(usesWholeVisitUndo(GameModeId.Bob27)).toBe(true)
+    expect(usesWholeVisitUndo(GameModeId.ClaimTheBoard)).toBe(true)
+    expect(usesWholeVisitUndo(GameModeId.BigNumbers)).toBe(true)
+    expect(usesWholeVisitUndo(GameModeId.AroundTheClock)).toBe(false)
+    expect(usesWholeVisitUndo(GameModeId.X01)).toBe(false)
+  })
+
+  it('undoes an entire Claim the Board visit', () => {
+    const human = createSoloHumanPlayer()
+    let controller = createGameController({
+      mode: GameModeId.ClaimTheBoard,
+      players: [human],
+    })
+
+    controller = controller.recordDarts([
+      numberDart(1, DartMultiplier.Single),
+      numberDart(1, DartMultiplier.Single),
+      numberDart(20, DartMultiplier.Miss),
+    ])
+
+    expect(controller.session.visits).toHaveLength(1)
+    expect(controller.scoreboard.players[0]?.secondaryLabel).toBe('Target 2')
+
+    const undone = controller.undoDart()
+
+    expect(undone.session.visits).toHaveLength(0)
+    expect(undone.pendingDarts).toHaveLength(0)
+    expect(undone.scoreboard.players[0]?.primaryScore).toBe(0)
+    expect(undone.scoreboard.players[0]?.secondaryLabel).toBe('Target 1')
+  })
+
+  describe('Big Numbers whole-visit undo', () => {
+    const advanceTo = (
+      controller: ReturnType<typeof createGameController>,
+      targetNumber: number,
+    ) => {
+      let next = controller
+
+      for (let targetIndex = 0; targetIndex < targetNumber - 1; targetIndex += 1) {
+        next = next.recordDarts(buildBigNumbersDartsForHitCount(1, targetIndex))
+      }
+
+      return next
+    }
+
+    it('restores the prior target after undoing an advance', () => {
+      const human = createSoloHumanPlayer()
+      let controller = createGameController({
+        mode: GameModeId.BigNumbers,
+        config: { requiredHits: BigNumbersRequiredHits.One },
+        players: [human],
+      })
+
+      controller = advanceTo(controller, 18)
+      expect(controller.scoreboard.players[0]?.primaryScore).toBe(18)
+
+      controller = controller.recordDarts(buildBigNumbersDartsForHitCount(1, 17))
+      expect(controller.scoreboard.players[0]?.primaryScore).toBe(19)
+      expect(controller.session.visits.at(-1)?.metadata).toMatchObject({
+        targetLabel: '18',
+        advanced: true,
+      })
+
+      const undone = controller.undoDart()
+
+      expect(undone.session.visits).toHaveLength(17)
+      expect(undone.pendingDarts).toHaveLength(0)
+      expect(undone.scoreboard.players[0]?.primaryScore).toBe(18)
+      expect(undone.scoreboard.players[0]?.primaryDisplay).toBe('18/20')
+    })
+
+    it('restores the prior target after undoing a fallback visit', () => {
+      const human = createSoloHumanPlayer()
+      let controller = createGameController({
+        mode: GameModeId.BigNumbers,
+        config: { requiredHits: BigNumbersRequiredHits.One },
+        players: [human],
+      })
+
+      controller = advanceTo(controller, 18)
+      controller = controller.recordDarts(buildBigNumbersDartsForHitCount(0, 17))
+
+      expect(controller.scoreboard.players[0]?.primaryScore).toBe(17)
+      expect(controller.session.visits.at(-1)?.metadata).toMatchObject({
+        targetLabel: '18',
+        advanced: false,
+        hitCount: 0,
+      })
+
+      const undone = controller.undoDart()
+
+      expect(undone.pendingDarts).toHaveLength(0)
+      expect(undone.scoreboard.players[0]?.primaryScore).toBe(18)
+      expect(undone.session.visits.at(-1)?.metadata).toMatchObject({ targetLabel: '17' })
+    })
+
+    it('keeps target 1 after undoing a zero-hit visit that stayed on 1', () => {
+      const human = createSoloHumanPlayer()
+      let controller = createGameController({
+        mode: GameModeId.BigNumbers,
+        config: { requiredHits: BigNumbersRequiredHits.One },
+        players: [human],
+      })
+
+      controller = controller.recordDarts(buildBigNumbersDartsForHitCount(0, 0))
+
+      expect(controller.scoreboard.players[0]?.primaryScore).toBe(1)
+      expect(controller.session.visits[0]?.metadata).toMatchObject({
+        targetLabel: '1',
+        advanced: false,
+        hitCount: 0,
+      })
+
+      const undone = controller.undoDart()
+
+      expect(undone.session.visits).toHaveLength(0)
+      expect(undone.pendingDarts).toHaveLength(0)
+      expect(undone.scoreboard.players[0]?.primaryScore).toBe(1)
+    })
+
+    it('applies the next visit from the restored target after undo', () => {
+      const human = createSoloHumanPlayer()
+      let controller = createGameController({
+        mode: GameModeId.BigNumbers,
+        config: { requiredHits: BigNumbersRequiredHits.One },
+        players: [human],
+      })
+
+      controller = advanceTo(controller, 18)
+      controller = controller.recordDarts(buildBigNumbersDartsForHitCount(1, 17))
+      controller = controller.undoDart()
+
+      expect(controller.scoreboard.players[0]?.primaryScore).toBe(18)
+      expect(controller.pendingDarts).toHaveLength(0)
+
+      const replaced = controller.recordDarts(buildBigNumbersDartsForHitCount(0, 17))
+
+      expect(replaced.session.visits.at(-1)).toMatchObject({
+        scoreBefore: 18,
+        scoreAfter: 17,
+        metadata: { targetLabel: '18', hitCount: 0, advanced: false },
+      })
+      expect(replaced.scoreboard.players[0]?.primaryScore).toBe(17)
+      expect(replaced.pendingDarts).toHaveLength(0)
+    })
   })
 })

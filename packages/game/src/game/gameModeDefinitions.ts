@@ -119,3 +119,7 @@ export const supportsScoreCaller = (mode: GameModeId): boolean =>
 
 export const supportsVisitScoreInput = (mode: GameModeId): boolean =>
   mode === GameModeId.X01 || mode === GameModeId.OneTwentyOne || mode === GameModeId.TenUpOneDown
+
+/** Hit-count modes commit a whole visit at once; undo must remove that visit entirely. */
+export const usesWholeVisitUndo = (mode: GameModeId): boolean =>
+  mode === GameModeId.Bob27 || mode === GameModeId.ClaimTheBoard || mode === GameModeId.BigNumbers
