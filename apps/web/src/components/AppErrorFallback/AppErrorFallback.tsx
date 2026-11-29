@@ -1,5 +1,6 @@
 import { Box, Button, Heading, HStack, Link, Stack, Text, Textarea } from '@chakra-ui/react'
 import { useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import {
   buildSupportMailtoHref,
   formatSupportErrorReport,
@@ -13,6 +14,7 @@ export interface AppErrorFallbackProps {
 }
 
 export const AppErrorFallback = ({ error, onReset }: AppErrorFallbackProps) => {
+  const navigate = useNavigate()
   const report = useMemo(() => formatSupportErrorReport({ error }), [error])
   const mailtoHref = useMemo(() => buildSupportMailtoHref(report), [report])
   const [copied, setCopied] = useState(false)
@@ -66,11 +68,8 @@ export const AppErrorFallback = ({ error, onReset }: AppErrorFallbackProps) => {
             <Button
               variant="emphasis"
               onClick={() => {
-                if (onReset !== undefined) {
-                  onReset()
-                  return
-                }
-                window.location.assign('/')
+                onReset?.()
+                void navigate('/')
               }}
             >
               Go home

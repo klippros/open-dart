@@ -7,7 +7,6 @@ import { createRoot } from 'react-dom/client'
 import { RouterProvider } from 'react-router-dom'
 import '@fontsource/archivo-black/400.css'
 import './index.css'
-import { AppErrorBoundary } from './components/AppErrorBoundary/AppErrorBoundary'
 import { router } from './router.tsx'
 
 config.autoAddCss = false
@@ -16,9 +15,7 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ChakraProvider value={system}>
       <Theme appearance="dark" hasBackground={false}>
-        <AppErrorBoundary>
-          <RouterProvider router={router} />
-        </AppErrorBoundary>
+        <RouterProvider router={router} />
       </Theme>
     </ChakraProvider>
   </StrictMode>,

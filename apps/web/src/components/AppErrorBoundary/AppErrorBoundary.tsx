@@ -4,6 +4,8 @@ import { AppErrorFallback } from '../AppErrorFallback/AppErrorFallback'
 
 interface AppErrorBoundaryProps {
   children: ReactNode
+  /** Clear the caught error by remounting this boundary from the parent. */
+  onReset?: () => void
 }
 
 interface AppErrorBoundaryState {
@@ -27,14 +29,7 @@ export class AppErrorBoundary extends Component<AppErrorBoundaryProps, AppErrorB
   render(): ReactNode {
     const { error } = this.state
     if (error !== null) {
-      return (
-        <AppErrorFallback
-          error={error}
-          onReset={() => {
-            window.location.assign('/')
-          }}
-        />
-      )
+      return <AppErrorFallback error={error} onReset={this.props.onReset} />
     }
 
     return this.props.children
