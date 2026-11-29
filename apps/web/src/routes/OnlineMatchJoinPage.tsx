@@ -7,7 +7,9 @@ import { SetupPageLayout } from '../components/SetupPageLayout/SetupPageLayout'
 import { SignInDialog } from '../components/SignInDialog/SignInDialog'
 import { useAuth } from '../hooks/authContext'
 import { useInProgressOnlineMatch } from '../hooks/useInProgressOnlineMatch'
+import { useUnexpectedError } from '../hooks/useUnexpectedError'
 import { AuthStatus } from '../types/auth'
+import { getExpectedErrorMessage } from '../lib/errors/expectedErrorMessage'
 import {
   buildInvitePath,
   buildMatchPath,
@@ -66,6 +68,7 @@ export const OnlineMatchJoinPage = () => {
   const navigate = useNavigate()
   const { authStatus, user } = useAuth()
   const inProgress = useInProgressOnlineMatch()
+  const { handleCaughtError } = useUnexpectedError()
   const [invite, setInvite] = useState<OnlineMatchInvite | null>(null)
   const [loading, setLoading] = useState(true)
   const [joining, setJoining] = useState(false)
@@ -100,11 +103,11 @@ export const OnlineMatchJoinPage = () => {
           return
         }
 
-        setError(
-          lookupError instanceof MatchServerApiError
-            ? lookupError.message
-            : 'Unable to look up invite',
-        )
+        if (!handleCaughtError(lookupError)) {
+          return
+        }
+
+        setError(getExpectedErrorMessage(lookupError, 'Unable to look up invite'))
       } finally {
         if (!cancelled) {
           setLoading(false)
@@ -117,7 +120,7 @@ export const OnlineMatchJoinPage = () => {
     return () => {
       cancelled = true
     }
-  }, [authStatus, token])
+  }, [authStatus, handleCaughtError, token])
 
   if (!isOnlineMatchesEnabled) {
     return <Navigate to="/" replace />
@@ -232,10 +235,8 @@ export const OnlineMatchJoinPage = () => {
     } catch (joinError) {
       if (joinError instanceof MatchServerApiError && joinError.code === 'conflict') {
         setError('You already have an in-progress online match.')
-      } else {
-        setError(
-          joinError instanceof MatchServerApiError ? joinError.message : 'Unable to join match',
-        )
+      } else if (handleCaughtError(joinError)) {
+        setError(getExpectedErrorMessage(joinError, 'Unable to join match'))
       }
     } finally {
       setJoining(false)

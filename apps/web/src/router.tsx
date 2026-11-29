@@ -5,6 +5,7 @@ import { BigNumbersSetupPage } from './routes/BigNumbersSetupPage'
 import { ClaimTheBoardSetupPage } from './routes/ClaimTheBoardSetupPage'
 import { BullRunSetupPage } from './routes/BullRunSetupPage'
 import { HunterSetupPage } from './routes/HunterSetupPage'
+import { AppRouteErrorPage } from './routes/AppRouteErrorPage'
 import { AuthCallbackPage } from './routes/AuthCallbackPage'
 import { GamePage } from './routes/GamePage'
 import { HomePage } from './routes/HomePage'
@@ -25,6 +26,7 @@ export const router = createBrowserRouter(
   [
     {
       element: <App />,
+      errorElement: <AppRouteErrorPage />,
       children: [
         { index: true, element: <HomePage /> },
         { path: 'play', element: <PlayPage /> },

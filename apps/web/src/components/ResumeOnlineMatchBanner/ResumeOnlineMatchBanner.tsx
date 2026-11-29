@@ -2,7 +2,9 @@ import { Box, Button, Stack, Text } from '@chakra-ui/react'
 import { useState } from 'react'
 import { Link as RouterLink } from 'react-router-dom'
 import { useAuth } from '../../hooks/authContext'
-import { buildMatchPath, MatchServerApiError } from '../../lib/matchServer/api'
+import { useUnexpectedError } from '../../hooks/useUnexpectedError'
+import { getExpectedErrorMessage } from '../../lib/errors/expectedErrorMessage'
+import { buildMatchPath } from '../../lib/matchServer/api'
 import { cancelOnlineWaitingMatch } from '../../lib/matchServer/onlineMatchCancel'
 import type { InProgressOnlineMatchRow } from '../../lib/matchServer/types'
 import { MatchStatus } from '../../lib/matchServer/types'
@@ -21,6 +23,7 @@ export const ResumeOnlineMatchBanner = ({
   stacked = false,
 }: ResumeOnlineMatchBannerProps) => {
   const { user } = useAuth()
+  const { handleCaughtError } = useUnexpectedError()
   const [cancelling, setCancelling] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const isWaiting = match.status === MatchStatus.Waiting
@@ -39,11 +42,10 @@ export const ResumeOnlineMatchBanner = ({
       await cancelOnlineWaitingMatch(match.id, user.id)
       onCancelled?.()
     } catch (cancelError) {
-      const message =
-        cancelError instanceof MatchServerApiError
-          ? cancelError.message
-          : 'Unable to cancel online match'
-      setError(message)
+      if (!handleCaughtError(cancelError)) {
+        return
+      }
+      setError(getExpectedErrorMessage(cancelError, 'Unable to cancel online match'))
     } finally {
       setCancelling(false)
     }

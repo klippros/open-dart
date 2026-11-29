@@ -15,6 +15,11 @@ import { ReportDisplayNameDialog } from '../components/ReportDisplayNameDialog/R
 import { PublicProfileStats } from '../components/PublicProfileStats/PublicProfileStats'
 import { SignInDialog } from '../components/SignInDialog/SignInDialog'
 import { useAuth } from '../hooks/authContext'
+import { useUnexpectedError } from '../hooks/useUnexpectedError'
+import {
+  getExpectedErrorMessage,
+  getExpectedProfileLoadMessage,
+} from '../lib/errors/expectedErrorMessage'
 import { isSignInEnabled } from '../lib/klipprosHost'
 import { OTHER_PROFILE_WINDOW_LABEL } from '../lib/profile/profileDateRange'
 import { isOwnProfileUserId } from '../lib/profile/profileRoutes'
@@ -37,9 +42,11 @@ import { ProfilePage } from './ProfilePage'
 export const PlayerProfilePage = () => {
   const { userId: routeUserId } = useParams()
   const { user, profile, authStatus, isConfigured } = useAuth()
+  const { handleCaughtError } = useUnexpectedError()
   const [signInDialogOpen, setSignInDialogOpen] = useState(false)
   const [stats, setStats] = useState<PlayerProfileStats | null>(null)
   const [statsError, setStatsError] = useState<string | null>(null)
+  const [historyError, setHistoryError] = useState<string | null>(null)
   const [loadingStats, setLoadingStats] = useState(false)
   const [matches, setMatches] = useState<OnlineMatchSummary[]>([])
   const [hasMoreMatches, setHasMoreMatches] = useState(false)
@@ -76,43 +83,62 @@ export const PlayerProfilePage = () => {
     if (!isSignedIn || !validUserId || user === null || isOwnProfile) {
       setStats(null)
       setMatches([])
+      setStatsError(null)
+      setHistoryError(null)
       return undefined
     }
 
     let cancelled = false
     setLoadingStats(true)
     setStatsError(null)
+    setHistoryError(null)
 
     const load = async () => {
-      try {
-        const [nextStats, nextMatches] = await Promise.all([
-          fetchPlayerProfileStats(profileUserId),
-          listProfileOnlineMatches(user.id, profileUserId, { limit: HISTORY_PAGE_SIZE }),
-        ])
-        if (cancelled) {
-          return
-        }
-        setStats(nextStats)
-        setMatches(nextMatches)
-        setHasMoreMatches(nextMatches.length === HISTORY_PAGE_SIZE)
-      } catch {
-        if (!cancelled) {
-          setStats(null)
-          setMatches([])
-          setStatsError('Could not load this profile.')
-        }
-      } finally {
-        if (!cancelled) {
-          setLoadingStats(false)
-        }
+      const statsResult = await fetchPlayerProfileStats(profileUserId)
+        .then((nextStats) => ({ ok: true as const, nextStats }))
+        .catch((error: unknown) => ({ ok: false as const, error }))
+
+      const historyResult = await listProfileOnlineMatches(user.id, profileUserId, {
+        limit: HISTORY_PAGE_SIZE,
+      })
+        .then((nextMatches) => ({ ok: true as const, nextMatches }))
+        .catch((error: unknown) => ({ ok: false as const, error }))
+
+      if (cancelled) {
+        return
       }
+
+      if (statsResult.ok) {
+        setStats(statsResult.nextStats)
+        setStatsError(null)
+      } else if (handleCaughtError(statsResult.error)) {
+        setStats(null)
+        setStatsError(getExpectedProfileLoadMessage(statsResult.error))
+      } else {
+        setLoadingStats(false)
+        return
+      }
+
+      if (historyResult.ok) {
+        setMatches(historyResult.nextMatches)
+        setHasMoreMatches(historyResult.nextMatches.length === HISTORY_PAGE_SIZE)
+        setHistoryError(null)
+      } else if (handleCaughtError(historyResult.error)) {
+        setMatches([])
+        setHasMoreMatches(false)
+        setHistoryError(
+          getExpectedErrorMessage(historyResult.error, 'Could not load online history.'),
+        )
+      }
+
+      setLoadingStats(false)
     }
 
     void load()
     return () => {
       cancelled = true
     }
-  }, [isOwnProfile, isSignedIn, profileUserId, user, validUserId])
+  }, [handleCaughtError, isOwnProfile, isSignedIn, profileUserId, user, validUserId])
 
   const historyEntries = useMemo((): HistoryListEntry[] => {
     if (user === null) {
@@ -149,10 +175,14 @@ export const PlayerProfilePage = () => {
         return [...current, ...more.filter((match) => !known.has(match.id))]
       })
       setHasMoreMatches(more.length === HISTORY_PAGE_SIZE)
-    } catch {
+    } catch (error) {
+      if (!handleCaughtError(error)) {
+        return
+      }
       setHasMoreMatches(false)
+      setHistoryError(getExpectedErrorMessage(error, 'Could not load online history.'))
     }
-  }, [hasMoreMatches, matches, profileUserId, user])
+  }, [handleCaughtError, hasMoreMatches, matches, profileUserId, user])
 
   const handleSelectOnlineMatch = useCallback(
     async (match: OnlineMatchSummary) => {
@@ -181,12 +211,15 @@ export const PlayerProfilePage = () => {
           ...(detail ?? { ...match, scorecardVersion: 1, session: null }),
           resultLabel: match.resultLabel,
         })
-      } catch {
+      } catch (error) {
+        if (!handleCaughtError(error)) {
+          return
+        }
         setSelectedSession(null)
         setSelectedOnlineMatch({ ...match, scorecardVersion: 1, session: null })
       }
     },
-    [profile?.displayName, user],
+    [handleCaughtError, profile?.displayName, user],
   )
 
   if (authStatus === AuthStatus.Loading) {
@@ -279,6 +312,7 @@ export const PlayerProfilePage = () => {
             <Heading as="h2" size="lg" color="white" fontFamily="Archivo Black, sans-serif">
               Online history
             </Heading>
+            {historyError !== null ? <Text color="red.300">{historyError}</Text> : null}
             <HistoryList
               entries={historyEntries}
               hasMore={hasMoreMatches}

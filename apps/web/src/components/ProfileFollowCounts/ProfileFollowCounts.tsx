@@ -1,5 +1,6 @@
 import { Button, HStack } from '@chakra-ui/react'
 import { useEffect, useState } from 'react'
+import { useUnexpectedError } from '../../hooks/useUnexpectedError'
 import { getMyFollowCounts } from '../../lib/social/followApi'
 import type { MyFollowCounts } from '../../lib/social/followApi'
 import { FollowListKind, formatFollowCountLabel } from '../../lib/social/followListKind'
@@ -8,6 +9,7 @@ import { ProfileFollowListDialog } from '../ProfileFollowListDialog/ProfileFollo
 const FOLLOW_LIST_KINDS = [FollowListKind.Followers, FollowListKind.Following] as const
 
 export const ProfileFollowCounts = () => {
+  const { handleCaughtError } = useUnexpectedError()
   const [counts, setCounts] = useState<MyFollowCounts | null>(null)
   const [openList, setOpenList] = useState<FollowListKind | null>(null)
 
@@ -20,10 +22,14 @@ export const ProfileFollowCounts = () => {
         if (!cancelled) {
           setCounts(next)
         }
-      } catch {
-        if (!cancelled) {
-          setCounts(null)
+      } catch (loadError) {
+        if (cancelled) {
+          return
         }
+        if (!handleCaughtError(loadError)) {
+          return
+        }
+        setCounts(null)
       }
     }
 
@@ -31,7 +37,7 @@ export const ProfileFollowCounts = () => {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [handleCaughtError])
 
   return (
     <>

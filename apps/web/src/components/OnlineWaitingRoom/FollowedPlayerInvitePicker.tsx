@@ -1,12 +1,10 @@
 import { Box, Button, Input, Stack, Text } from '@chakra-ui/react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { useEffect, useEffectEvent, useId, useRef, useState } from 'react'
+import { useUnexpectedError } from '../../hooks/useUnexpectedError'
+import { getExpectedErrorMessage } from '../../lib/errors/expectedErrorMessage'
 import { ComboboxKey, nextComboboxActiveIndex } from '../../lib/social/comboboxKeyboard'
-import {
-  createOnlineMatchInvite,
-  InviteApiError,
-  listFollowedPlayersForInvite,
-} from '../../lib/social/inviteApi'
+import { createOnlineMatchInvite, listFollowedPlayersForInvite } from '../../lib/social/inviteApi'
 import { formatInvitePlayerMeta } from '../../lib/social/formatInvitePlayerMeta'
 import { createRequestGeneration } from '../../lib/social/requestGeneration'
 import type { FollowedPlayerForInvite, OnlineMatchInviteHostRow } from '../../lib/social/types'
@@ -26,6 +24,7 @@ export const FollowedPlayerInvitePicker = ({
   disabled = false,
   onInvited,
 }: FollowedPlayerInvitePickerProps) => {
+  const { handleCaughtError } = useUnexpectedError()
   const listboxId = useId()
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -85,11 +84,10 @@ export const FollowedPlayerInvitePicker = ({
         if (!requestGenerationRef.current.isCurrent(requestId)) {
           return
         }
-        setError(
-          loadError instanceof InviteApiError
-            ? loadError.message
-            : 'Unable to load followed players.',
-        )
+        if (!handleCaughtError(loadError)) {
+          return
+        }
+        setError(getExpectedErrorMessage(loadError, 'Unable to load followed players.'))
       } finally {
         if (requestGenerationRef.current.isCurrent(requestId)) {
           setLoading(false)
@@ -165,9 +163,10 @@ export const FollowedPlayerInvitePicker = ({
       if (!inviteGenerationRef.current.isCurrent(requestId)) {
         return
       }
-      setError(
-        inviteError instanceof InviteApiError ? inviteError.message : 'Unable to send invite.',
-      )
+      if (!handleCaughtError(inviteError)) {
+        return
+      }
+      setError(getExpectedErrorMessage(inviteError, 'Unable to send invite.'))
     } finally {
       if (inviteGenerationRef.current.isCurrent(requestId)) {
         setInvitingUserId(null)

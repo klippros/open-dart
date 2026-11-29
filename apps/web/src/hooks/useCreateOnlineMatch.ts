@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { OnlineMatchConfig, OnlineMatchMode } from '@open-dart/game/game/onlineMatchSetup'
-import { useAuth } from './authContext'
-import { useInProgressOnlineMatch } from './useInProgressOnlineMatch'
+import { getExpectedErrorMessage } from '../lib/errors/expectedErrorMessage'
 import { buildMatchPath, createMatch, MatchServerApiError } from '../lib/matchServer/api'
 import type { InProgressOnlineMatchRow, MatchPlayerSlot } from '../lib/matchServer/types'
 import { AuthStatus } from '../types/auth'
+import { useAuth } from './authContext'
+import { useInProgressOnlineMatch } from './useInProgressOnlineMatch'
+import { useUnexpectedError } from './useUnexpectedError'
 
 export interface CreateOnlineLobbyInput {
   mode: OnlineMatchMode
@@ -18,6 +20,7 @@ export const useCreateOnlineMatch = () => {
   const navigate = useNavigate()
   const { authStatus, user } = useAuth()
   const inProgress = useInProgressOnlineMatch()
+  const { handleCaughtError } = useUnexpectedError()
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [signInOpen, setSignInOpen] = useState(false)
@@ -64,12 +67,8 @@ export const useCreateOnlineMatch = () => {
           'You already have an in-progress online match. Return to it or cancel it before creating another.',
         )
         void inProgress.refetch()
-      } else {
-        const message =
-          createError instanceof MatchServerApiError
-            ? createError.message
-            : 'Unable to create online match'
-        setError(message)
+      } else if (handleCaughtError(createError)) {
+        setError(getExpectedErrorMessage(createError, 'Unable to create online match'))
       }
       return false
     } finally {

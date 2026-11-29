@@ -2,6 +2,8 @@ import { Box, Button, HStack, Stack, Text } from '@chakra-ui/react'
 import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { usePendingOnlineMatchInvites } from '../../hooks/usePendingOnlineMatchInvites'
+import { useUnexpectedError } from '../../hooks/useUnexpectedError'
+import { getExpectedErrorMessage } from '../../lib/errors/expectedErrorMessage'
 import {
   buildMatchPath,
   getMyInProgressOnlineMatch,
@@ -71,6 +73,7 @@ const InviteCard = ({
 export const PendingOnlineMatchInvitesBanner = () => {
   const navigate = useNavigate()
   const { invites, removeInvite, refetch } = usePendingOnlineMatchInvites()
+  const { handleCaughtError } = useUnexpectedError()
   const [busyInviteId, setBusyInviteId] = useState<string | null>(null)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [expanded, setExpanded] = useState(false)
@@ -98,12 +101,12 @@ export const PendingOnlineMatchInvitesBanner = () => {
       await respondOnlineMatchInvite(invite.inviteId, false)
       removeInvite(invite.inviteId)
     } catch (declineError) {
+      if (!handleCaughtError(declineError)) {
+        return
+      }
       setErrors((current) => ({
         ...current,
-        [invite.inviteId]:
-          declineError instanceof InviteApiError
-            ? declineError.message
-            : 'Unable to decline invite.',
+        [invite.inviteId]: getExpectedErrorMessage(declineError, 'Unable to decline invite.'),
       }))
       void refetch()
     } finally {
@@ -147,12 +150,17 @@ export const PendingOnlineMatchInvitesBanner = () => {
       removeInvite(invite.inviteId)
       void navigate(buildMatchPath(joined.matchId), { replace: true })
     } catch (acceptError) {
+      if (
+        !(acceptError instanceof MatchServerApiError && acceptError.code === 'conflict') &&
+        !handleCaughtError(acceptError)
+      ) {
+        return
+      }
+
       const message =
         acceptError instanceof MatchServerApiError && acceptError.code === 'conflict'
           ? 'You already have an in-progress online match.'
-          : acceptError instanceof InviteApiError || acceptError instanceof MatchServerApiError
-            ? acceptError.message
-            : 'Unable to accept invite.'
+          : getExpectedErrorMessage(acceptError, 'Unable to accept invite.')
 
       setErrors((current) => ({
         ...current,
