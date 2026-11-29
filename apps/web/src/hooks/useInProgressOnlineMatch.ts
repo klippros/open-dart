@@ -4,6 +4,7 @@ import { isOnlineMatchesEnabled } from '../lib/matchServer/config'
 import type { InProgressOnlineMatchRow } from '../lib/matchServer/types'
 import { applyDismissedInProgressMatch } from './inProgressOnlineMatchDismiss'
 import { useAuth } from './authContext'
+import { useUnexpectedError } from './useUnexpectedError'
 import { AuthStatus } from '../types/auth'
 
 export type InProgressOnlineMatchState =
@@ -23,6 +24,7 @@ export type UseInProgressOnlineMatchResult = InProgressOnlineMatchState & {
 
 export const useInProgressOnlineMatch = (): UseInProgressOnlineMatchResult => {
   const { authStatus } = useAuth()
+  const { handleCaughtError } = useUnexpectedError()
   const [state, setState] = useState<InProgressOnlineMatchState>({ status: 'idle', match: null })
   const dismissedMatchIdRef = useRef<string | null>(null)
 
@@ -53,10 +55,13 @@ export const useInProgressOnlineMatch = (): UseInProgressOnlineMatchResult => {
       }
 
       setState({ status: 'ready', match })
-    } catch {
+    } catch (loadError) {
+      if (!handleCaughtError(loadError)) {
+        return
+      }
       setState({ status: 'error', match: null })
     }
-  }, [authStatus])
+  }, [authStatus, handleCaughtError])
 
   const dismissCancelledMatch = useCallback(
     (matchId: string) => {

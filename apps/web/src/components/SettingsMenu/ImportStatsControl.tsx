@@ -2,6 +2,8 @@ import { Box, Button, Text } from '@chakra-ui/react'
 import { useRef, useState } from 'react'
 import type { ChangeEvent } from 'react'
 import { useAuth } from '../../hooks/authContext'
+import { useUnexpectedError } from '../../hooks/useUnexpectedError'
+import { getExpectedErrorMessage } from '../../lib/errors/expectedErrorMessage'
 import { listAllMyOnlineMatchSessions } from '../../lib/matchServer/api'
 import { isOnlineMatchesEnabled } from '../../lib/matchServer/config'
 import { importLocalExport } from '../../lib/storage/localExport'
@@ -10,6 +12,7 @@ import { AuthStatus } from '../../types/auth'
 export const ImportStatsControl = () => {
   const inputRef = useRef<HTMLInputElement>(null)
   const { authStatus, user } = useAuth()
+  const { handleCaughtError } = useUnexpectedError()
   const [error, setError] = useState<string | null>(null)
   const isSignedIn = authStatus === AuthStatus.Authenticated && user !== null
 
@@ -29,8 +32,13 @@ export const ImportStatsControl = () => {
 
       try {
         blockedOnlineMatchIds = await loadBlockedOnlineMatchIds()
-      } catch {
-        setError('Could not check online matches before importing.')
+      } catch (loadError) {
+        if (!handleCaughtError(loadError)) {
+          return
+        }
+        setError(
+          getExpectedErrorMessage(loadError, 'Could not check online matches before importing.'),
+        )
         return
       }
 
@@ -40,8 +48,11 @@ export const ImportStatsControl = () => {
       }
 
       window.location.reload()
-    } catch {
-      setError('That file could not be imported.')
+    } catch (importError) {
+      if (!handleCaughtError(importError)) {
+        return
+      }
+      setError(getExpectedErrorMessage(importError, 'That file could not be imported.'))
     }
   }
 

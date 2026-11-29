@@ -1,8 +1,10 @@
 import { Button, HStack, Link, Stack, Text } from '@chakra-ui/react'
 import { useState } from 'react'
 import { Link as RouterLink } from 'react-router-dom'
+import { useUnexpectedError } from '../../hooks/useUnexpectedError'
+import { getExpectedErrorMessage } from '../../lib/errors/expectedErrorMessage'
 import { getPlayerProfilePath } from '../../lib/profile/profileRoutes'
-import { FollowApiError, unfollowUser } from '../../lib/social/followApi'
+import { unfollowUser } from '../../lib/social/followApi'
 import type { MyFollowListEntry } from '../../lib/social/followApi'
 import { TruncatedName } from '../TruncatedName/TruncatedName'
 
@@ -19,6 +21,7 @@ export const ProfileFollowListRow = ({
   onNavigate,
   onUnfollowed,
 }: ProfileFollowListRowProps) => {
+  const { handleCaughtError } = useUnexpectedError()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -34,12 +37,11 @@ export const ProfileFollowListRow = ({
       await unfollowUser(entry.userId)
       onUnfollowed(entry.userId)
     } catch (changeError) {
+      if (!handleCaughtError(changeError)) {
+        return
+      }
       setBusy(false)
-      setError(
-        changeError instanceof FollowApiError
-          ? changeError.message
-          : 'Unable to update follow status.',
-      )
+      setError(getExpectedErrorMessage(changeError, 'Unable to update follow status.'))
     }
   }
 

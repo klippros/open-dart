@@ -1,13 +1,16 @@
 import { Stack, Text } from '@chakra-ui/react'
 import { useEffect, useRef, useState } from 'react'
 import { useAuth } from '../../hooks/authContext'
-import { ProfileApiError, setMyRequireMutualFollowForInvites } from '../../lib/profile/profileApi'
+import { useUnexpectedError } from '../../hooks/useUnexpectedError'
+import { getExpectedErrorMessage } from '../../lib/errors/expectedErrorMessage'
+import { setMyRequireMutualFollowForInvites } from '../../lib/profile/profileApi'
 import { createRequestGeneration } from '../../lib/social/requestGeneration'
 import { DEFAULT_REQUIRE_MUTUAL_FOLLOW_FOR_INVITES } from '../../lib/social/invitePrivacyPreference'
 import { SettingsSwitchRow } from '../SettingsMenu/SettingsSwitchRow'
 
 export const InvitePrivacySetting = () => {
   const { profile, setRequireMutualFollowForInvites } = useAuth()
+  const { handleCaughtError } = useUnexpectedError()
   const confirmed =
     profile?.requireMutualFollowForInvites ?? DEFAULT_REQUIRE_MUTUAL_FOLLOW_FOR_INVITES
   const [busy, setBusy] = useState(false)
@@ -40,11 +43,10 @@ export const InvitePrivacySetting = () => {
       if (!requestGenerationRef.current.isCurrent(requestId)) {
         return
       }
-      setError(
-        toggleError instanceof ProfileApiError
-          ? toggleError.message
-          : 'Unable to update invite privacy.',
-      )
+      if (!handleCaughtError(toggleError)) {
+        return
+      }
+      setError(getExpectedErrorMessage(toggleError, 'Unable to update invite privacy.'))
     } finally {
       if (requestGenerationRef.current.isCurrent(requestId)) {
         setBusy(false)

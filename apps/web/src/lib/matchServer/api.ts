@@ -35,6 +35,20 @@ export class MatchServerApiError extends Error {
   }
 }
 
+const mapSupabaseRpcError = (message: string, fallbackMessage: string): MatchServerApiError => {
+  const lower = message.toLowerCase()
+  if (lower.includes('rate limited')) {
+    return new MatchServerApiError(message, 429, 'rate_limited')
+  }
+  if (lower.includes('not authenticated')) {
+    return new MatchServerApiError(message, 401, 'unauthorized')
+  }
+  if (lower.includes('invalid cursor')) {
+    return new MatchServerApiError(message, 422, 'bad_request')
+  }
+  return new MatchServerApiError(fallbackMessage, 500, 'server_error')
+}
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
@@ -280,7 +294,7 @@ export const lookupOnlineMatchInvite = async (
   })
 
   if (result.error !== null) {
-    throw new MatchServerApiError('Could not load online match summaries', 500, 'server_error')
+    throw mapSupabaseRpcError(result.error.message, 'Could not look up online match invite')
   }
 
   const data: unknown = result.data
@@ -334,7 +348,7 @@ export const getMyInProgressOnlineMatch = async (): Promise<InProgressOnlineMatc
   const result = await supabaseClient.rpc('get_my_in_progress_online_match')
 
   if (result.error !== null) {
-    throw new MatchServerApiError('Could not load online match summaries', 500, 'server_error')
+    throw mapSupabaseRpcError(result.error.message, 'Could not load in-progress online match')
   }
 
   const data: unknown = result.data
@@ -455,7 +469,7 @@ export const listMyOnlineMatchSummaries = async (
   })
 
   if (result.error !== null) {
-    throw new MatchServerApiError('Could not load online match detail', 500, 'server_error')
+    throw mapSupabaseRpcError(result.error.message, 'Could not load online match summaries')
   }
 
   return parseRpcRows(result.data)
@@ -480,7 +494,7 @@ export const listUserOnlineMatches = async (
   })
 
   if (result.error !== null) {
-    throw new MatchServerApiError('Could not load online match sessions', 500, 'server_error')
+    throw mapSupabaseRpcError(result.error.message, 'Could not load online match sessions')
   }
 
   return parseRpcRows(result.data)
@@ -501,7 +515,7 @@ export const getMyOnlineMatchDetail = async (
   })
 
   if (result.error !== null) {
-    throw new MatchServerApiError(result.error.message, 500, result.error.code)
+    throw mapSupabaseRpcError(result.error.message, result.error.message)
   }
 
   const first = parseRpcRows(result.data)[0]
@@ -577,7 +591,7 @@ export const listMyOnlineMatchSessionPage = async (
   })
 
   if (result.error !== null) {
-    throw new MatchServerApiError(result.error.message, 500, result.error.code)
+    throw mapSupabaseRpcError(result.error.message, result.error.message)
   }
 
   return parseRpcRows(result.data)

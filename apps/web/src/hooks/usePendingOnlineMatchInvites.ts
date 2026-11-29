@@ -6,6 +6,7 @@ import { isOnlineMatchesEnabled } from '../lib/matchServer/config'
 import { supabaseClient } from '../lib/supabase/client'
 import { AuthStatus } from '../types/auth'
 import { useAuth } from './authContext'
+import { useUnexpectedError } from './useUnexpectedError'
 
 export const usePendingOnlineMatchInvites = (): {
   invites: PendingOnlineMatchInvite[]
@@ -13,6 +14,7 @@ export const usePendingOnlineMatchInvites = (): {
   removeInvite: (inviteId: string) => void
 } => {
   const { authStatus, user } = useAuth()
+  const { handleCaughtError } = useUnexpectedError()
   const [invites, setInvites] = useState<PendingOnlineMatchInvite[]>([])
   const userId = user?.id ?? null
   const requestGenerationRef = useRef(createRequestGeneration())
@@ -31,10 +33,14 @@ export const usePendingOnlineMatchInvites = (): {
         return
       }
       setInvites(next)
-    } catch {
-      // Keep the last successful inbox snapshot for this account.
+    } catch (loadError) {
+      if (!requestGenerationRef.current.isCurrent(requestId)) {
+        return
+      }
+      // Keep the last successful inbox snapshot for expected failures.
+      handleCaughtError(loadError)
     }
-  }, [authStatus, userId])
+  }, [authStatus, handleCaughtError, userId])
 
   const removeInvite = useCallback((inviteId: string) => {
     setInvites((current) => current.filter((invite) => invite.inviteId !== inviteId))

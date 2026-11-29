@@ -12,6 +12,7 @@ import { decorateOnlineSessionForViewer } from '../lib/matchServer/onlinePlay'
 import { loadStoredSessions } from '../lib/storage/gameStore'
 import { AuthStatus, SyncStatus } from '../types/auth'
 import { useAuth } from './authContext'
+import { useUnexpectedError } from './useUnexpectedError'
 
 export interface OwnProfileSessions {
   storedSessions: GameSession[]
@@ -29,6 +30,7 @@ export interface OwnProfileSessions {
  */
 export const useOwnProfileSessions = (dateRange: DateRangePreset): OwnProfileSessions => {
   const { authStatus, syncStatus, user, profile } = useAuth()
+  const { handleCaughtError } = useUnexpectedError()
   const [storedSessions, setStoredSessions] = useState(() => loadStoredSessions())
   const [onlineSessions, setOnlineSessions] = useState<GameSession[]>([])
 
@@ -74,10 +76,14 @@ export const useOwnProfileSessions = (dateRange: DateRangePreset): OwnProfileSes
             ),
           )
         }
-      } catch {
-        if (!cancelled) {
-          setOnlineSessions([])
+      } catch (loadError) {
+        if (cancelled) {
+          return
         }
+        if (!handleCaughtError(loadError)) {
+          return
+        }
+        setOnlineSessions([])
       }
     }
 
@@ -85,7 +91,7 @@ export const useOwnProfileSessions = (dateRange: DateRangePreset): OwnProfileSes
     return () => {
       cancelled = true
     }
-  }, [dateRange, shouldLoadOnline, viewerDisplayName, viewerUserId])
+  }, [dateRange, handleCaughtError, shouldLoadOnline, viewerDisplayName, viewerUserId])
 
   const onlineMatchIds = useMemo(
     () => new Set(onlineSessions.map((session) => session.id)),

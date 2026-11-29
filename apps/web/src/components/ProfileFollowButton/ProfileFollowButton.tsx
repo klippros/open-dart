@@ -1,11 +1,8 @@
 import { Button, Popover, Portal, Stack, Text } from '@chakra-ui/react'
 import { useEffect, useRef, useState } from 'react'
-import {
-  FollowApiError,
-  followUser,
-  isFollowingUser,
-  unfollowUser,
-} from '../../lib/social/followApi'
+import { useUnexpectedError } from '../../hooks/useUnexpectedError'
+import { getExpectedErrorMessage } from '../../lib/errors/expectedErrorMessage'
+import { followUser, isFollowingUser, unfollowUser } from '../../lib/social/followApi'
 import { createRequestGeneration } from '../../lib/social/requestGeneration'
 import { darkDialogContentProps } from '../darkDialogContentProps'
 import { DropdownTrigger } from '../DropdownSelect/DropdownTrigger'
@@ -16,6 +13,7 @@ export interface ProfileFollowButtonProps {
 }
 
 export const ProfileFollowButton = ({ profileUserId }: ProfileFollowButtonProps) => {
+  const { handleCaughtError } = useUnexpectedError()
   const [following, setFollowing] = useState(false)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
@@ -63,12 +61,11 @@ export const ProfileFollowButton = ({ profileUserId }: ProfileFollowButtonProps)
       if (!requestGenerationRef.current.isCurrent(requestId)) {
         return
       }
+      if (!handleCaughtError(changeError)) {
+        return
+      }
       setFollowing(previous)
-      setError(
-        changeError instanceof FollowApiError
-          ? changeError.message
-          : 'Unable to update follow status.',
-      )
+      setError(getExpectedErrorMessage(changeError, 'Unable to update follow status.'))
     } finally {
       if (requestGenerationRef.current.isCurrent(requestId)) {
         setBusy(false)

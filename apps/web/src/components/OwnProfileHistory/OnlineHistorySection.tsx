@@ -1,7 +1,9 @@
-import { Heading, Stack } from '@chakra-ui/react'
+import { Heading, Stack, Text } from '@chakra-ui/react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { GameSession } from '@open-dart/game/types/gameSession'
 import { resolveHumanPlayerName } from '@open-dart/game/game/playerFactory'
+import { useUnexpectedError } from '../../hooks/useUnexpectedError'
+import { getExpectedErrorMessage } from '../../lib/errors/expectedErrorMessage'
 import { HISTORY_PAGE_SIZE } from '../../lib/history/historyPager'
 import {
   getOnlineMatchCompletedAt,
@@ -26,9 +28,11 @@ export const OnlineHistorySection = ({
   onOpenSession,
   onOpenMatch,
 }: OnlineHistorySectionProps) => {
+  const { handleCaughtError } = useUnexpectedError()
   const [matches, setMatches] = useState<OnlineMatchSummary[]>([])
   const [hasMore, setHasMore] = useState(false)
   const [loadingMore, setLoadingMore] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -41,12 +45,18 @@ export const OnlineHistorySection = ({
         if (!cancelled) {
           setMatches(firstPage)
           setHasMore(firstPage.length === HISTORY_PAGE_SIZE)
+          setError(null)
         }
-      } catch {
-        if (!cancelled) {
-          setMatches([])
-          setHasMore(false)
+      } catch (loadError) {
+        if (cancelled) {
+          return
         }
+        if (!handleCaughtError(loadError)) {
+          return
+        }
+        setMatches([])
+        setHasMore(false)
+        setError(getExpectedErrorMessage(loadError, 'Could not load online history.'))
       }
     }
 
@@ -54,7 +64,7 @@ export const OnlineHistorySection = ({
     return () => {
       cancelled = true
     }
-  }, [viewerUserId])
+  }, [handleCaughtError, viewerUserId])
 
   const handleLoadMore = useCallback(async () => {
     const last = matches.at(-1)
@@ -74,12 +84,16 @@ export const OnlineHistorySection = ({
         return [...current, ...more.filter((match) => !known.has(match.id))]
       })
       setHasMore(more.length === HISTORY_PAGE_SIZE)
-    } catch {
+    } catch (loadError) {
+      if (!handleCaughtError(loadError)) {
+        return
+      }
       setHasMore(false)
+      setError(getExpectedErrorMessage(loadError, 'Could not load online history.'))
     } finally {
       setLoadingMore(false)
     }
-  }, [hasMore, loadingMore, matches, viewerUserId])
+  }, [handleCaughtError, hasMore, loadingMore, matches, viewerUserId])
 
   const handleSelectMatch = useCallback(
     async (match: OnlineMatchSummary) => {
@@ -104,11 +118,14 @@ export const OnlineHistorySection = ({
           ...(detail ?? { ...match, scorecardVersion: 1, session: null }),
           resultLabel: match.resultLabel,
         })
-      } catch {
+      } catch (detailError) {
+        if (!handleCaughtError(detailError)) {
+          return
+        }
         onOpenMatch({ ...match, scorecardVersion: 1, session: null })
       }
     },
-    [onOpenMatch, onOpenSession, viewerDisplayName, viewerUserId],
+    [handleCaughtError, onOpenMatch, onOpenSession, viewerDisplayName, viewerUserId],
   )
 
   const entries = useMemo(
@@ -128,6 +145,11 @@ export const OnlineHistorySection = ({
       <Heading as="h2" size="xl" color="white" fontFamily="Archivo Black, sans-serif">
         Online history
       </Heading>
+      {error !== null ? (
+        <Text color="red.300" fontSize="sm">
+          {error}
+        </Text>
+      ) : null}
       <HistoryList
         entries={entries}
         hasMore={hasMore}

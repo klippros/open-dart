@@ -2,7 +2,9 @@ import { Button, Stack, Text } from '@chakra-ui/react'
 import { useCallback, useMemo, useState } from 'react'
 import type { GameSession } from '@open-dart/game/types/gameSession'
 import { useAuth } from '../../hooks/authContext'
+import { useUnexpectedError } from '../../hooks/useUnexpectedError'
 import { excludeMirroredOnlineMatchCopies } from '../../lib/analytics/excludeMirroredOnlineMatchCopies'
+import { getExpectedErrorMessage } from '../../lib/errors/expectedErrorMessage'
 import { getLocalHistorySessions } from '../../lib/history/localHistorySessions'
 import { isOnlineMatchesEnabled } from '../../lib/matchServer/config'
 import type { OnlineMatchHistoryRow } from '../../lib/matchServer/types'
@@ -35,6 +37,7 @@ export const OwnProfileHistory = ({
   onStoredSessionsChange,
 }: OwnProfileHistoryProps) => {
   const { user, profile, authStatus, clearSyncedSessions } = useAuth()
+  const { handleCaughtError } = useUnexpectedError()
   const [selectedSession, setSelectedSession] = useState<GameSession | null>(null)
   const [selectedOnlineMatch, setSelectedOnlineMatch] = useState<OnlineMatchHistoryRow | null>(null)
   const [sessionPendingDelete, setSessionPendingDelete] = useState<GameSession | null>(null)
@@ -135,12 +138,15 @@ export const OwnProfileHistory = ({
         viewerDisplayName: profile?.displayName,
       })
       downloadHistoryExport(file)
-    } catch {
-      setExportError('Could not export history.')
+    } catch (exportCaughtError) {
+      if (!handleCaughtError(exportCaughtError)) {
+        return
+      }
+      setExportError(getExpectedErrorMessage(exportCaughtError, 'Could not export history.'))
     } finally {
       setIsExporting(false)
     }
-  }, [isExporting, profile?.displayName, user?.id])
+  }, [handleCaughtError, isExporting, profile?.displayName, user?.id])
 
   return (
     <>

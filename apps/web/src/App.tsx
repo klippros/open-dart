@@ -1,5 +1,7 @@
 import { Box, Flex } from '@chakra-ui/react'
+import { useState } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
+import { AppErrorBoundary } from './components/AppErrorBoundary/AppErrorBoundary'
 import { AppHeader } from './components/AppHeader/AppHeader'
 import { Footer } from './components/Footer'
 import { KlipprosSignedInRedirect } from './components/KlipprosSignedInRedirect/KlipprosSignedInRedirect'
@@ -12,8 +14,10 @@ import { SettingsProvider } from './hooks/SettingsProvider'
 import { VoiceControlProvider } from './hooks/VoiceControlProvider'
 
 export const App = () => {
-  const { pathname } = useLocation()
+  const { pathname, search, hash } = useLocation()
+  const [errorBoundaryNonce, setErrorBoundaryNonce] = useState(0)
   const isGameRoute = isLegacyPlayRoute(pathname)
+  const errorBoundaryKey = `${pathname}${search}${hash}:${String(errorBoundaryNonce)}`
 
   return (
     <AuthProvider>
@@ -50,7 +54,14 @@ export const App = () => {
                     display={isGameRoute ? 'flex' : undefined}
                     flexDirection={isGameRoute ? 'column' : undefined}
                   >
-                    <Outlet />
+                    <AppErrorBoundary
+                      key={errorBoundaryKey}
+                      onReset={() => {
+                        setErrorBoundaryNonce((current) => current + 1)
+                      }}
+                    >
+                      <Outlet />
+                    </AppErrorBoundary>
                   </Box>
                   {!isGameRoute && <Footer />}
                 </Flex>

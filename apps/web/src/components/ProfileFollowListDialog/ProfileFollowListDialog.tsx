@@ -1,6 +1,8 @@
 import { Button, Dialog, Portal, Stack, Text } from '@chakra-ui/react'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { FollowApiError, listMyFollowers, listMyFollowing } from '../../lib/social/followApi'
+import { useUnexpectedError } from '../../hooks/useUnexpectedError'
+import { getExpectedErrorMessage } from '../../lib/errors/expectedErrorMessage'
+import { listMyFollowers, listMyFollowing } from '../../lib/social/followApi'
 import type { MyFollowListEntry } from '../../lib/social/followApi'
 import { FollowListKind } from '../../lib/social/followListKind'
 import { createRequestGeneration } from '../../lib/social/requestGeneration'
@@ -30,6 +32,7 @@ export const ProfileFollowListDialog = ({
   onClose,
   onUnfollowed,
 }: ProfileFollowListDialogProps) => {
+  const { handleCaughtError } = useUnexpectedError()
   const [entries, setEntries] = useState<MyFollowListEntry[]>([])
   const [hasMore, setHasMore] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -60,18 +63,19 @@ export const ProfileFollowListDialog = ({
         if (!requestGenerationRef.current.isCurrent(requestId)) {
           return
         }
+        if (!handleCaughtError(loadError)) {
+          return
+        }
         hasMoreRef.current = false
         setHasMore(false)
-        setError(
-          loadError instanceof FollowApiError ? loadError.message : 'Unable to load this list.',
-        )
+        setError(getExpectedErrorMessage(loadError, 'Unable to load this list.'))
       } finally {
         if (requestGenerationRef.current.isCurrent(requestId)) {
           setLoading(false)
         }
       }
     },
-    [],
+    [handleCaughtError],
   )
 
   useEffect(() => {
