@@ -16,7 +16,7 @@ import type { CenterZone } from '../DartPicker/dartboardLayout'
 import { SwipeTrailGraphic } from '../DartPicker/SwipeTrailGraphic'
 import type { SwipeTrailPoint } from '../DartPicker/visitOutcomeSwipe/buildVisitOutcomeSwipeTrail'
 import {
-  MARKETING_BOARD_SHADOW,
+  MARKETING_BOARD_DROP_SHADOW,
   MARKETING_BOARD_TRANSFORM,
   MARKETING_GRAPHIC_CENTER_INSET,
   MARKETING_GRAPHIC_OPACITY,
@@ -26,8 +26,8 @@ import {
 const noop = () => undefined
 
 const CENTER_POINTS: Record<CenterZone, SwipeTrailPoint> = {
-  double: { x: DARTBOARD_CENTER - 40, y: DARTBOARD_CENTER },
-  triple: { x: DARTBOARD_CENTER + 40, y: DARTBOARD_CENTER },
+  double: { x: DARTBOARD_CENTER - 32, y: DARTBOARD_CENTER },
+  triple: { x: DARTBOARD_CENTER + 32, y: DARTBOARD_CENTER },
 }
 
 const RING_MID_RADIUS = (DARTBOARD_INNER_RADIUS + DARTBOARD_OUTER_RADIUS) / 2
@@ -149,41 +149,29 @@ export const MarketingDartBoardGraphic = () => {
           transform={MARKETING_BOARD_TRANSFORM}
           transformOrigin="left center"
           transformStyle="preserve-3d"
-          boxShadow={MARKETING_BOARD_SHADOW}
-          borderRadius="8px"
+          filter={MARKETING_BOARD_DROP_SHADOW}
+          userSelect="none"
         >
-          <Box
-            w="100%"
-            borderRadius="8px"
-            overflow="hidden"
-            borderWidth="1px"
-            borderColor="whiteAlpha.200"
-            userSelect="none"
+          <svg
+            viewBox={`0 0 ${DARTBOARD_VIEWBOX_SIZE} ${DARTBOARD_VIEWBOX_SIZE}`}
+            width="100%"
+            display="block"
           >
-            <svg
-              viewBox={`0 0 ${DARTBOARD_VIEWBOX_SIZE} ${DARTBOARD_VIEWBOX_SIZE}`}
-              width="100%"
-              display="block"
-            >
-              <DartBoardGraphic
-                hoveredNumber={demo.hoveredNumber}
-                hoveredCorner={null}
-                hoveredCenterZone={null}
-                activeCenterZone={demo.activeCenterZone}
-                activeMultiplier={demo.activeMultiplier}
-                inputDisabled
-                onCornerClick={noop}
-                onNumberClick={noop}
-                onCenterPointerDown={noop}
-                onCornerHover={noop}
-                onNumberHover={noop}
-                onCenterHover={noop}
-              />
-              {demo.trailStart === null ? null : (
-                <SwipeTrailGraphic nodes={[demo.trailStart]} finger={demo.finger} />
-              )}
-            </svg>
-          </Box>
+            <DartBoardGraphic
+              hoveredNumber={demo.hoveredNumber}
+              hoveredCenterZone={null}
+              activeCenterZone={demo.activeCenterZone}
+              activeMultiplier={demo.activeMultiplier}
+              inputDisabled
+              onNumberPointerDown={noop}
+              onCenterPointerDown={noop}
+              onNumberHover={noop}
+              onCenterHover={noop}
+            />
+            {demo.trailStart === null ? null : (
+              <SwipeTrailGraphic nodes={[demo.trailStart]} finger={demo.finger} />
+            )}
+          </svg>
         </Box>
       </Box>
     </Box>

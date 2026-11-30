@@ -5,20 +5,16 @@ import type { ArmedMultiplier } from '../../lib/dartKeyboardInput'
 import { getActiveBoardMultiplier } from '../../lib/dartKeyboardInput'
 import { DartMultiplier } from '@open-dart/game/types/dart'
 import { resolveBoardHoverTarget } from './boardHover'
-import type { CenterZone, CornerZone } from './dartboardLayout'
+import type { CenterZone } from './dartboardLayout'
 import { resolveCenterDragRelease } from './centerDragGesture'
+import { resolveRingDragRelease } from './ringDragGesture'
 import type { SwipeTrailPoint } from './visitOutcomeSwipe/buildVisitOutcomeSwipeTrail'
 
 export interface UseDartBoardPointerOptions {
-  onUndo: () => void
   recordNumber: (value: number, multiplier: DartMultiplier) => void
-  recordBull: () => void
-  recordOuterBull: () => void
-  recordMiss: () => void
   armedMultiplier: ArmedMultiplier
   setArmedMultiplier: (multiplier: ArmedMultiplier) => void
   inputDisabled?: boolean
-  undoDisabled?: boolean
 }
 
 const centerZoneToMultiplier = (zone: CenterZone): DartMultiplier =>
@@ -38,26 +34,22 @@ const toActiveMultiplier = (
 }
 
 export const useDartBoardPointer = ({
-  onUndo,
   recordNumber,
-  recordBull,
-  recordOuterBull,
-  recordMiss,
   armedMultiplier,
   setArmedMultiplier,
   inputDisabled = false,
-  undoDisabled = inputDisabled,
 }: UseDartBoardPointerOptions) => {
   const { enableInputSwiping } = useSettings()
   const svgRef = useRef<SVGSVGElement>(null)
   const [heldMultiplier, setHeldMultiplier] = useState<DartMultiplier | null>(null)
   const [hoveredNumber, setHoveredNumber] = useState<number | null>(null)
-  const [hoveredCorner, setHoveredCorner] = useState<CornerZone | null>(null)
   const [hoveredCenterZone, setHoveredCenterZone] = useState<CenterZone | null>(null)
   const [activeCenterZone, setActiveCenterZone] = useState<CenterZone | null>(null)
   const [swipeTrailStart, setSwipeTrailStart] = useState<SwipeTrailPoint | null>(null)
   const [swipeTrailFinger, setSwipeTrailFinger] = useState<SwipeTrailPoint | null>(null)
   const centerDragRef = useRef<{ zone: CenterZone; armedBefore: ArmedMultiplier } | null>(null)
+  const ringDragRef = useRef<{ armedMultiplier: ArmedMultiplier } | null>(null)
+  const focusNumberRef = useRef<number | null>(null)
 
   const getSvgPoint = useCallback((clientX: number, clientY: number) => {
     const svg = svgRef.current
@@ -78,113 +70,82 @@ export const useDartBoardPointer = ({
     }
   }, [])
 
-  const clearHoverState = useCallback(() => {
-    setHoveredNumber(null)
-    setHoveredCorner(null)
-    setHoveredCenterZone(null)
+  const setFocusNumber = useCallback((number: number | null) => {
+    focusNumberRef.current = number
+    setHoveredNumber(number)
   }, [])
 
   const clearCenterDragState = useCallback(() => {
     centerDragRef.current = null
     setHeldMultiplier(null)
     setActiveCenterZone(null)
+    focusNumberRef.current = null
     setHoveredNumber(null)
-    setHoveredCorner(null)
     setHoveredCenterZone(null)
     setSwipeTrailStart(null)
     setSwipeTrailFinger(null)
   }, [])
 
-  const handleCornerClick = useCallback(
-    (corner: CornerZone) => {
-      if (corner === 'undo') {
-        if (!undoDisabled) {
-          onUndo()
-        }
-        clearHoverState()
+  const clearRingDragState = useCallback(() => {
+    ringDragRef.current = null
+    focusNumberRef.current = null
+    setHoveredNumber(null)
+    setHoveredCenterZone(null)
+  }, [])
+
+  const releasePointerCapture = useCallback((event: PointerEvent<SVGSVGElement>) => {
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId)
+    }
+  }, [])
+
+  const handleNumberPointerDown = useCallback(
+    (number: number, event: PointerEvent<SVGPathElement>) => {
+      if (inputDisabled || centerDragRef.current !== null) {
         return
       }
 
-      if (inputDisabled) {
-        return
-      }
-
-      switch (corner) {
-        case 'bull':
-          recordBull()
-          break
-        case 'outerBull':
-          recordOuterBull()
-          break
-        case 'miss':
-          recordMiss()
-          break
-        default: {
-          const exhaustive: never = corner
-          throw new Error(`Unknown corner zone: ${String(exhaustive)}`)
-        }
-      }
-
-      clearHoverState()
+      svgRef.current?.setPointerCapture(event.pointerId)
+      ringDragRef.current = { armedMultiplier }
+      setFocusNumber(number)
+      setHoveredCenterZone(null)
     },
-    [clearHoverState, inputDisabled, onUndo, recordBull, recordMiss, recordOuterBull, undoDisabled],
+    [armedMultiplier, inputDisabled, setFocusNumber],
   )
 
-  const handleNumberClick = useCallback(
-    (number: number) => {
-      if (inputDisabled) {
+  const handleNumberHover = useCallback(
+    (number: number | null) => {
+      if (!prefersHover() || ringDragRef.current !== null || centerDragRef.current !== null) {
         return
       }
 
-      const multiplier =
-        armedMultiplier === DartMultiplier.Single ? DartMultiplier.Single : armedMultiplier
-      recordNumber(number, multiplier)
-      setArmedMultiplier(DartMultiplier.Single)
-      clearHoverState()
+      setFocusNumber(number)
+
+      if (number !== null) {
+        setHoveredCenterZone(null)
+      }
     },
-    [armedMultiplier, clearHoverState, inputDisabled, recordNumber, setArmedMultiplier],
+    [setFocusNumber],
   )
 
-  const handleCornerHover = useCallback((corner: CornerZone | null) => {
-    if (!prefersHover()) {
-      return
-    }
+  const handleCenterHover = useCallback(
+    (zone: CenterZone | null) => {
+      if (!prefersHover() || ringDragRef.current !== null || centerDragRef.current !== null) {
+        return
+      }
 
-    setHoveredCorner(corner)
+      setHoveredCenterZone(zone)
 
-    if (corner !== null) {
-      setHoveredCenterZone(null)
-    }
-  }, [])
-
-  const handleNumberHover = useCallback((number: number | null) => {
-    if (!prefersHover()) {
-      return
-    }
-
-    setHoveredNumber(number)
-
-    if (number !== null) {
-      setHoveredCenterZone(null)
-    }
-  }, [])
-
-  const handleCenterHover = useCallback((zone: CenterZone | null) => {
-    if (!prefersHover()) {
-      return
-    }
-
-    setHoveredCenterZone(zone)
-
-    if (zone !== null) {
-      setHoveredNumber(null)
-      setHoveredCorner(null)
-    }
-  }, [])
+      if (zone !== null) {
+        setFocusNumber(null)
+      }
+    },
+    [setFocusNumber],
+  )
 
   const handleCenterPointerDown = useCallback(
     (zone: CenterZone, event: PointerEvent<SVGPathElement>) => {
-      if (inputDisabled) {
+      if (inputDisabled || ringDragRef.current !== null) {
         return
       }
 
@@ -192,8 +153,7 @@ export const useDartBoardPointer = ({
       centerDragRef.current = { zone, armedBefore: armedMultiplier }
       setHeldMultiplier(centerZoneToMultiplier(zone))
       setActiveCenterZone(zone)
-      setHoveredNumber(null)
-      setHoveredCorner(null)
+      setFocusNumber(null)
 
       if (enableInputSwiping) {
         const point = getSvgPoint(event.clientX, event.clientY)
@@ -203,46 +163,74 @@ export const useDartBoardPointer = ({
         }
       }
     },
-    [armedMultiplier, enableInputSwiping, getSvgPoint, inputDisabled],
+    [armedMultiplier, enableInputSwiping, getSvgPoint, inputDisabled, setFocusNumber],
   )
 
   const handlePointerMove = useCallback(
     (event: PointerEvent<SVGSVGElement>) => {
-      if (!enableInputSwiping) {
+      const point = getSvgPoint(event.clientX, event.clientY)
+
+      if (point === null) {
         return
       }
 
-      const point = getSvgPoint(event.clientX, event.clientY)
+      if (ringDragRef.current !== null) {
+        const target = resolveBoardHoverTarget(point.x, point.y, focusNumberRef.current)
+        setFocusNumber(target.number)
+        return
+      }
 
-      if (point === null || centerDragRef.current === null) {
+      if (!enableInputSwiping || centerDragRef.current === null) {
         return
       }
 
       setSwipeTrailFinger(point)
-      const target = resolveBoardHoverTarget(point.x, point.y)
-      setHoveredNumber(target.number)
+      const target = resolveBoardHoverTarget(point.x, point.y, focusNumberRef.current)
+      setFocusNumber(target.number)
       setActiveCenterZone(target.centerZone ?? centerDragRef.current.zone)
     },
-    [enableInputSwiping, getSvgPoint],
+    [enableInputSwiping, getSvgPoint, setFocusNumber],
   )
 
   const handlePointerUp = useCallback(
     (event: PointerEvent<SVGSVGElement>) => {
+      const ringDrag = ringDragRef.current
+
+      if (ringDrag !== null) {
+        releasePointerCapture(event)
+
+        const point = getSvgPoint(event.clientX, event.clientY)
+        const release =
+          point === null
+            ? { number: null }
+            : {
+                number: resolveBoardHoverTarget(point.x, point.y, focusNumberRef.current).number,
+              }
+
+        const action = resolveRingDragRelease(release, ringDrag.armedMultiplier)
+
+        if (action.type === 'recordNumber') {
+          recordNumber(action.value, action.multiplier)
+          setArmedMultiplier(DartMultiplier.Single)
+        }
+
+        clearRingDragState()
+        return
+      }
+
       const drag = centerDragRef.current
 
       if (drag === null) {
         return
       }
 
-      if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-        event.currentTarget.releasePointerCapture(event.pointerId)
-      }
+      releasePointerCapture(event)
 
       const point = getSvgPoint(event.clientX, event.clientY)
       const release =
         !enableInputSwiping || point === null
           ? { number: null, centerZone: drag.zone }
-          : resolveBoardHoverTarget(point.x, point.y)
+          : resolveBoardHoverTarget(point.x, point.y, focusNumberRef.current)
 
       for (const action of resolveCenterDragRelease(drag.zone, release, drag.armedBefore)) {
         if (action.type === 'recordNumber') {
@@ -254,17 +242,24 @@ export const useDartBoardPointer = ({
 
       clearCenterDragState()
     },
-    [clearCenterDragState, enableInputSwiping, getSvgPoint, recordNumber, setArmedMultiplier],
+    [
+      clearCenterDragState,
+      clearRingDragState,
+      enableInputSwiping,
+      getSvgPoint,
+      recordNumber,
+      releasePointerCapture,
+      setArmedMultiplier,
+    ],
   )
 
   const handlePointerLeave = useCallback(() => {
-    if (centerDragRef.current === null) {
-      setHoveredNumber(null)
-      setHoveredCorner(null)
+    if (centerDragRef.current === null && ringDragRef.current === null) {
+      setFocusNumber(null)
       setHoveredCenterZone(null)
       setActiveCenterZone(null)
     }
-  }, [])
+  }, [setFocusNumber])
 
   return {
     svgRef,
@@ -272,15 +267,12 @@ export const useDartBoardPointer = ({
       heldMultiplier ?? getActiveBoardMultiplier(armedMultiplier),
     ),
     hoveredNumber,
-    hoveredCorner,
     hoveredCenterZone,
     activeCenterZone,
     swipeTrailStart,
     swipeTrailFinger,
-    handleCornerClick,
-    handleNumberClick,
+    handleNumberPointerDown,
     handleCenterPointerDown,
-    handleCornerHover,
     handleNumberHover,
     handleCenterHover,
     handlePointerMove,

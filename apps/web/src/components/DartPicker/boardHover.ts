@@ -4,26 +4,37 @@ import {
   DARTBOARD_INNER_RADIUS,
   DARTBOARD_OUTER_RADIUS,
   getCenterZoneAtPoint,
-  getNumberAtPoint,
   toBoardLocalPoint,
 } from './dartboardLayout'
 import type { CenterZone } from './dartboardLayout'
+import {
+  buildSegmentAngleLayout,
+  getNumberAtPointInLayout,
+  getNumberIndex,
+} from './segmentEmphasis'
 
 export interface BoardHoverTarget {
   centerZone: CenterZone | null
   number: number | null
 }
 
-export const resolveBoardHoverTarget = (x: number, y: number): BoardHoverTarget => {
+export const resolveBoardHoverTarget = (
+  x: number,
+  y: number,
+  focusNumber: number | null = null,
+): BoardHoverTarget => {
   const localPoint = toBoardLocalPoint(x, y)
+  const focusIndex = focusNumber === null ? null : getNumberIndex(focusNumber)
+  const layout = buildSegmentAngleLayout(focusIndex)
 
-  const number = getNumberAtPoint(
+  const number = getNumberAtPointInLayout(
     DARTBOARD_CENTER,
     DARTBOARD_CENTER,
     DARTBOARD_INNER_RADIUS,
     DARTBOARD_OUTER_RADIUS,
     localPoint.x,
     localPoint.y,
+    layout,
   )
 
   if (number !== null) {

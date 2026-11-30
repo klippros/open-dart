@@ -28,8 +28,9 @@ export const MARKETING_NINETY_NINE_LAYOUT_HEIGHT = '24.7rem' as const
 
 export const MARKETING_GRAPHIC_OPACITY = 0.6
 
-/** Board (right): shadow pulls toward center-bottom. */
-export const MARKETING_BOARD_SHADOW = '-29px 21px 42px 10px rgba(0, 0, 0, 0.25)'
+/** Board (right): circular drop-shadow pulling toward center-bottom. */
+export const MARKETING_BOARD_DROP_SHADOW =
+  'drop-shadow(-29px 21px 42px rgba(0, 0, 0, 0.25))' as const
 
 /** 99 Darts (left): mirrored X so the shadow still pulls toward center-bottom. */
 export const MARKETING_NINETY_NINE_SHADOW = '29px 21px 42px 10px rgba(0, 0, 0, 0.25)'
