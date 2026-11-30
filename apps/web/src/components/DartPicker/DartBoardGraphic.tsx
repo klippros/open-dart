@@ -13,13 +13,16 @@ import {
   DARTBOARD_OUTER_RADIUS,
   DARTBOARD_SEGMENT_ROTATION,
   DARTBOARD_TEXT_CLASS,
-  SEGMENT_ANGLE,
   describeRingSegment,
-  getSegmentAngles,
   polarToCartesian,
   toBoardWorldPoint,
 } from './dartboardLayout'
 import type { CenterZone } from './dartboardLayout'
+import {
+  buildSegmentAngleLayout,
+  getNumberIndex,
+  labelFontSizeForSpanWidth,
+} from './segmentEmphasis'
 
 export interface DartBoardGraphicProps {
   hoveredNumber: number | null
@@ -37,10 +40,6 @@ const describeCenterHalf = (sweep: 0 | 1): string =>
   `M ${DARTBOARD_CENTER} ${DARTBOARD_CENTER - DARTBOARD_CENTER_RADIUS} A ${DARTBOARD_CENTER_RADIUS} ${DARTBOARD_CENTER_RADIUS} 0 0 ${sweep} ${DARTBOARD_CENTER} ${DARTBOARD_CENTER + DARTBOARD_CENTER_RADIUS} Z`
 
 const SEGMENT_HOVER_FILL = lightenHex(DARTBOARD_COLORS.segmentLight)
-/** Widen the aimed segment angularly only (no radial stretch). */
-const SEGMENT_EMPHASIS_ANGLE_EXTRA = SEGMENT_ANGLE * 0.35
-const SEGMENT_LABEL_FONT_SIZE = 22
-const SEGMENT_LABEL_EMPHASIS_FONT_SIZE = 26
 
 const getCenterHalfFill = (
   zone: CenterZone,
@@ -78,7 +77,6 @@ const BoardLabel = ({ x, y, fontSize, children }: BoardLabelProps) => (
   <text
     x={x}
     y={y}
-    fontSize={fontSize}
     className={boardTextProps.className}
     fill={boardTextProps.fill}
     fontFamily={boardTextProps.fontFamily}
@@ -86,6 +84,7 @@ const BoardLabel = ({ x, y, fontSize, children }: BoardLabelProps) => (
     textAnchor={boardTextProps.textAnchor}
     dominantBaseline={boardTextProps.dominantBaseline}
     pointerEvents={boardTextProps.pointerEvents}
+    style={{ fontSize }}
   >
     {children}
   </text>
@@ -107,32 +106,6 @@ const BoardDividerLine = ({
   />
 )
 
-const EmphasizedNumberSegment = ({ number }: { number: number }) => {
-  const index = DARTBOARD_NUMBERS.findIndex((entry) => entry === number)
-
-  if (index < 0) {
-    return null
-  }
-
-  const { start, end } = getSegmentAngles(index)
-  const halfExtra = SEGMENT_EMPHASIS_ANGLE_EXTRA / 2
-
-  return (
-    <path
-      d={describeRingSegment(
-        DARTBOARD_CENTER,
-        DARTBOARD_CENTER,
-        DARTBOARD_INNER_RADIUS,
-        DARTBOARD_OUTER_RADIUS,
-        start - halfExtra,
-        end + halfExtra,
-      )}
-      fill={SEGMENT_HOVER_FILL}
-      pointerEvents="none"
-    />
-  )
-}
-
 export const DartBoardGraphic = ({
   hoveredNumber,
   hoveredCenterZone,
@@ -143,127 +116,140 @@ export const DartBoardGraphic = ({
   onCenterPointerDown,
   onNumberHover,
   onCenterHover,
-}: DartBoardGraphicProps) => (
-  <>
-    <defs>
-      <style>
-        {`
+}: DartBoardGraphicProps) => {
+  const focusIndex = hoveredNumber === null ? null : getNumberIndex(hoveredNumber)
+  const layout = buildSegmentAngleLayout(focusIndex)
+
+  return (
+    <>
+      <defs>
+        <style>
+          {`
           .${DARTBOARD_TEXT_CLASS} {
             font-family: 'Archivo Black', sans-serif;
             font-weight: 900;
           }
         `}
-      </style>
-    </defs>
+        </style>
+      </defs>
 
-    <g
-      transform={`rotate(${DARTBOARD_SEGMENT_ROTATION}, ${DARTBOARD_CENTER}, ${DARTBOARD_CENTER})`}
-    >
+      <g
+        transform={`rotate(${DARTBOARD_SEGMENT_ROTATION}, ${DARTBOARD_CENTER}, ${DARTBOARD_CENTER})`}
+      >
+        {DARTBOARD_NUMBERS.map((number, index) => {
+          const span = layout[index]
+          if (span === undefined) {
+            return null
+          }
+          const { start, end } = span
+          const isHovered = hoveredNumber === number
+          const fill =
+            index % 2 === 0 ? DARTBOARD_COLORS.segmentDark : DARTBOARD_COLORS.segmentLight
+
+          return (
+            <path
+              key={number}
+              d={describeRingSegment(
+                DARTBOARD_CENTER,
+                DARTBOARD_CENTER,
+                DARTBOARD_INNER_RADIUS,
+                DARTBOARD_OUTER_RADIUS,
+                start,
+                end,
+              )}
+              fill={isHovered ? SEGMENT_HOVER_FILL : fill}
+              style={{ cursor: inputDisabled ? 'default' : 'pointer' }}
+              onPointerDown={(event) => {
+                onNumberPointerDown(number, event)
+              }}
+              onMouseEnter={() => {
+                onNumberHover(number)
+              }}
+              onMouseLeave={() => {
+                onNumberHover(null)
+              }}
+            />
+          )
+        })}
+      </g>
+
       {DARTBOARD_NUMBERS.map((number, index) => {
-        const { start, end } = getSegmentAngles(index)
-        const isHovered = hoveredNumber === number
-        const fill = index % 2 === 0 ? DARTBOARD_COLORS.segmentDark : DARTBOARD_COLORS.segmentLight
+        const span = layout[index]
+        if (span === undefined) {
+          return null
+        }
+        const { mid } = span
+        const localPosition = polarToCartesian(
+          DARTBOARD_CENTER,
+          DARTBOARD_CENTER,
+          DARTBOARD_NUMBER_LABEL_RADIUS,
+          mid,
+        )
+        const labelPosition = toBoardWorldPoint(localPosition.x, localPosition.y)
+        const spanWidth = span.end - span.start
 
         return (
-          <path
-            key={number}
-            d={describeRingSegment(
-              DARTBOARD_CENTER,
-              DARTBOARD_CENTER,
-              DARTBOARD_INNER_RADIUS,
-              DARTBOARD_OUTER_RADIUS,
-              start,
-              end,
-            )}
-            fill={isHovered ? SEGMENT_HOVER_FILL : fill}
-            style={{ cursor: inputDisabled ? 'default' : 'pointer' }}
-            onPointerDown={(event) => {
-              onNumberPointerDown(number, event)
-            }}
-            onMouseEnter={() => {
-              onNumberHover(number)
-            }}
-            onMouseLeave={() => {
-              onNumberHover(null)
-            }}
-          />
+          <BoardLabel
+            key={`label-${number}`}
+            x={labelPosition.x}
+            y={labelPosition.y}
+            fontSize={labelFontSizeForSpanWidth(spanWidth)}
+          >
+            {number}
+          </BoardLabel>
         )
       })}
-      {hoveredNumber === null ? null : <EmphasizedNumberSegment number={hoveredNumber} />}
-    </g>
 
-    {DARTBOARD_NUMBERS.map((number, index) => {
-      const { mid } = getSegmentAngles(index)
-      const localPosition = polarToCartesian(
-        DARTBOARD_CENTER,
-        DARTBOARD_CENTER,
-        DARTBOARD_NUMBER_LABEL_RADIUS,
-        mid,
-      )
-      const labelPosition = toBoardWorldPoint(localPosition.x, localPosition.y)
-      const isHovered = hoveredNumber === number
+      <path
+        d={describeCenterHalf(0)}
+        fill={getCenterHalfFill('double', hoveredCenterZone, activeCenterZone, activeMultiplier)}
+        style={{ pointerEvents: 'none' }}
+      />
+      <path
+        d={describeCenterHalf(1)}
+        fill={getCenterHalfFill('triple', hoveredCenterZone, activeCenterZone, activeMultiplier)}
+        style={{ pointerEvents: 'none' }}
+      />
 
-      return (
-        <BoardLabel
-          key={`label-${number}`}
-          x={labelPosition.x}
-          y={labelPosition.y}
-          fontSize={isHovered ? SEGMENT_LABEL_EMPHASIS_FONT_SIZE : SEGMENT_LABEL_FONT_SIZE}
-        >
-          {number}
-        </BoardLabel>
-      )
-    })}
+      <BoardDividerLine line={getCenterDividerLine()} />
 
-    <path
-      d={describeCenterHalf(0)}
-      fill={getCenterHalfFill('double', hoveredCenterZone, activeCenterZone, activeMultiplier)}
-      style={{ pointerEvents: 'none' }}
-    />
-    <path
-      d={describeCenterHalf(1)}
-      fill={getCenterHalfFill('triple', hoveredCenterZone, activeCenterZone, activeMultiplier)}
-      style={{ pointerEvents: 'none' }}
-    />
+      <path
+        d={describeCenterHalf(0)}
+        fill="transparent"
+        aria-label="Double"
+        style={{ cursor: inputDisabled ? 'default' : 'pointer' }}
+        onPointerDown={(event) => {
+          onCenterPointerDown('double', event)
+        }}
+        onMouseEnter={() => {
+          onCenterHover('double')
+        }}
+        onMouseLeave={() => {
+          onCenterHover(null)
+        }}
+      />
+      <path
+        d={describeCenterHalf(1)}
+        fill="transparent"
+        aria-label="Treble"
+        style={{ cursor: inputDisabled ? 'default' : 'pointer' }}
+        onPointerDown={(event) => {
+          onCenterPointerDown('triple', event)
+        }}
+        onMouseEnter={() => {
+          onCenterHover('triple')
+        }}
+        onMouseLeave={() => {
+          onCenterHover(null)
+        }}
+      />
 
-    <BoardDividerLine line={getCenterDividerLine()} />
-
-    <path
-      d={describeCenterHalf(0)}
-      fill="transparent"
-      aria-label="Double"
-      style={{ cursor: inputDisabled ? 'default' : 'pointer' }}
-      onPointerDown={(event) => {
-        onCenterPointerDown('double', event)
-      }}
-      onMouseEnter={() => {
-        onCenterHover('double')
-      }}
-      onMouseLeave={() => {
-        onCenterHover(null)
-      }}
-    />
-    <path
-      d={describeCenterHalf(1)}
-      fill="transparent"
-      aria-label="Treble"
-      style={{ cursor: inputDisabled ? 'default' : 'pointer' }}
-      onPointerDown={(event) => {
-        onCenterPointerDown('triple', event)
-      }}
-      onMouseEnter={() => {
-        onCenterHover('triple')
-      }}
-      onMouseLeave={() => {
-        onCenterHover(null)
-      }}
-    />
-
-    <BoardLabel x={DARTBOARD_CENTER - 32} y={DARTBOARD_CENTER} fontSize={16}>
-      D
-    </BoardLabel>
-    <BoardLabel x={DARTBOARD_CENTER + 32} y={DARTBOARD_CENTER} fontSize={16}>
-      T
-    </BoardLabel>
-  </>
-)
+      <BoardLabel x={DARTBOARD_CENTER - 32} y={DARTBOARD_CENTER} fontSize={16}>
+        D
+      </BoardLabel>
+      <BoardLabel x={DARTBOARD_CENTER + 32} y={DARTBOARD_CENTER} fontSize={16}>
+        T
+      </BoardLabel>
+    </>
+  )
+}
