@@ -19,6 +19,9 @@ describe('isExpectedAppError', () => {
     expect(isExpectedAppError(new MatchServerApiError('busy', 409, 'conflict'))).toBe(true)
     expect(isExpectedAppError(new FollowApiError('limit', 'follow_limit'))).toBe(true)
     expect(isExpectedAppError(new InviteApiError('rate', 'rate_limited'))).toBe(true)
+    expect(
+      isExpectedAppError(new InviteApiError('Unable to complete that invite action.', 'unknown')),
+    ).toBe(true)
   })
 
   it('treats parse/server unknowns as unexpected', () => {

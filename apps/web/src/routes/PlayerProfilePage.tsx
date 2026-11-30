@@ -56,8 +56,9 @@ export const PlayerProfilePage = () => {
   const [selectedOnlineMatch, setSelectedOnlineMatch] = useState<OnlineMatchHistoryRow | null>(null)
 
   const profileUserId = routeUserId ?? ''
-  const isSignedIn = authStatus === AuthStatus.Authenticated && user !== null
-  const isOwnProfile = isOwnProfileUserId(routeUserId, user?.id)
+  const viewerUserId = user?.id ?? null
+  const isSignedIn = authStatus === AuthStatus.Authenticated && viewerUserId !== null
+  const isOwnProfile = isOwnProfileUserId(routeUserId, viewerUserId)
   const validUserId = isProfileUserId(profileUserId)
 
   useEffect(() => {
@@ -80,7 +81,7 @@ export const PlayerProfilePage = () => {
   }, [])
 
   useEffect(() => {
-    if (!isSignedIn || !validUserId || user === null || isOwnProfile) {
+    if (!isSignedIn || !validUserId || viewerUserId === null || isOwnProfile) {
       setStats(null)
       setMatches([])
       setStatsError(null)
@@ -98,7 +99,7 @@ export const PlayerProfilePage = () => {
         .then((nextStats) => ({ ok: true as const, nextStats }))
         .catch((error: unknown) => ({ ok: false as const, error }))
 
-      const historyResult = await listProfileOnlineMatches(user.id, profileUserId, {
+      const historyResult = await listProfileOnlineMatches(viewerUserId, profileUserId, {
         limit: HISTORY_PAGE_SIZE,
       })
         .then((nextMatches) => ({ ok: true as const, nextMatches }))
@@ -138,7 +139,7 @@ export const PlayerProfilePage = () => {
     return () => {
       cancelled = true
     }
-  }, [handleCaughtError, isOwnProfile, isSignedIn, profileUserId, user, validUserId])
+  }, [handleCaughtError, isOwnProfile, isSignedIn, profileUserId, validUserId, viewerUserId])
 
   const historyEntries = useMemo((): HistoryListEntry[] => {
     if (user === null) {

@@ -69,7 +69,13 @@ export const isExpectedAppError = (error: unknown): boolean => {
     return EXPECTED_HTTP_STATUSES.has(error.status)
   }
 
-  if (error instanceof FollowApiError || error instanceof InviteApiError) {
+  if (error instanceof InviteApiError) {
+    // Invite RPCs can fail with unmapped auth/RLS messages after a long
+    // background (e.g. phone unlock). Those must stay inline, not crash.
+    return true
+  }
+
+  if (error instanceof FollowApiError) {
     return hasExpectedCode(error.code)
   }
 

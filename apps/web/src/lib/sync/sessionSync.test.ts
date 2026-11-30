@@ -174,6 +174,25 @@ describe('completed-session queue', () => {
     expect(statusChanges).toContain(SyncStatus.Synced)
     expect(localStorage.getItem(StorageKey.SyncQueue)).toBeNull()
   })
+
+  it('skips status updates when retrying with empty queues', async () => {
+    const statusChanges: SyncStatus[] = []
+    const gateway: SessionSyncGateway = {
+      loadSessions: async () => [],
+      upsertSessions: async () => undefined,
+      deleteSessions: async () => undefined,
+      deleteSession: unusedDeleteSession,
+    }
+
+    await startSessionSyncWithGateway(gateway, (status) => {
+      statusChanges.push(status)
+    })
+    statusChanges.length = 0
+
+    await retrySessionSync()
+
+    expect(statusChanges).toEqual([])
+  })
 })
 
 describe('clearSyncedLocalSessionData', () => {

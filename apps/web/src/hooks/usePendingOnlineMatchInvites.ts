@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { listMyPendingOnlineMatchInvites } from '../lib/social/inviteApi'
+import { isExpectedAppError } from '../lib/errors/isExpectedAppError'
+import { InviteApiError, listMyPendingOnlineMatchInvites } from '../lib/social/inviteApi'
 import { createRequestGeneration } from '../lib/social/requestGeneration'
 import type { PendingOnlineMatchInvite } from '../lib/social/types'
 import { isOnlineMatchesEnabled } from '../lib/matchServer/config'
@@ -37,7 +38,12 @@ export const usePendingOnlineMatchInvites = (): {
       if (!requestGenerationRef.current.isCurrent(requestId)) {
         return
       }
-      // Keep the last successful inbox snapshot for expected failures.
+      // Background inbox loads are best-effort. Keep the last snapshot and
+      // never take down the app (stale JWT after unlock often maps to an
+      // unmapped InviteApiError).
+      if (loadError instanceof InviteApiError || isExpectedAppError(loadError)) {
+        return
+      }
       handleCaughtError(loadError)
     }
   }, [authStatus, handleCaughtError, userId])
@@ -81,21 +87,7 @@ export const usePendingOnlineMatchInvites = (): {
         void refetch()
       })
 
-    const onFocus = () => {
-      void refetch()
-    }
-    const onVisibility = () => {
-      if (document.visibilityState === 'visible') {
-        void refetch()
-      }
-    }
-
-    window.addEventListener('focus', onFocus)
-    document.addEventListener('visibilitychange', onVisibility)
-
     return () => {
-      window.removeEventListener('focus', onFocus)
-      document.removeEventListener('visibilitychange', onVisibility)
       void client.removeChannel(channel)
     }
   }, [authStatus, refetch, userId])
