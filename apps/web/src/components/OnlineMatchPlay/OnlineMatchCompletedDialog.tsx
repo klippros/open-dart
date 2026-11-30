@@ -5,7 +5,7 @@ import { Link as RouterLink } from 'react-router-dom'
 import { useAuth } from '../../hooks/authContext'
 import { getMatchSummaryHeader } from '../../lib/history/sessionSummary'
 import { darkDialogContentProps } from '../darkDialogContentProps'
-import { ShareResultButton } from '../ShareResultImage/ShareResultButton'
+import { ShareResultActions } from '../ShareResultImage/ShareResultActions'
 import { resolveSharePlayerNameFromSession } from '../ShareResultImage/resolveSharePlayerName'
 import { MatchSummaryBody } from '../SessionSummary/MatchSummaryBody'
 import { MatchSummaryTitle } from '../SessionSummary/MatchSummaryTitle'
@@ -42,7 +42,7 @@ export const OnlineMatchCompletedDialog = ({ open, session }: OnlineMatchComplet
           <Box ref={shareRootRef} data-share-root="">
             <Dialog.Header>
               <Dialog.Title color="white" w="full">
-                <MatchSummaryTitle header={header} />
+                <MatchSummaryTitle header={header} playerName={playerName} branded />
               </Dialog.Title>
             </Dialog.Header>
             <Dialog.Body>
@@ -51,7 +51,7 @@ export const OnlineMatchCompletedDialog = ({ open, session }: OnlineMatchComplet
           </Box>
           <Dialog.Footer>
             <Stack gap={3} w="full">
-              <ShareResultButton shareRootRef={shareRootRef} playerName={playerName} w="full" />
+              <ShareResultActions shareRootRef={shareRootRef} />
               <Button asChild variant="emphasis" w="full">
                 <RouterLink to="/play">Back to play</RouterLink>
               </Button>

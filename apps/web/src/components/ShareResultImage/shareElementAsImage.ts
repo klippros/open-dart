@@ -1,12 +1,11 @@
 import { toPng as defaultToPng } from 'html-to-image'
-import { createRoot } from 'react-dom/client'
-import { flushSync } from 'react-dom'
-import { ShareResultFrame } from './ShareResultFrame'
 
 export type ShareImageOutcome = 'shared' | 'copied' | 'downloaded' | 'cancelled'
 
+export type ShareImageMode = 'share' | 'save'
+
 export interface ShareElementAsImageOptions {
-  playerName?: string | null
+  mode?: ShareImageMode
   fileName?: string
   shareTitle?: string
   toPng?: typeof defaultToPng
@@ -18,6 +17,7 @@ export interface ShareElementAsImageOptions {
 
 const DEFAULT_FILE_NAME = 'open-dart-result.png'
 const DEFAULT_SHARE_TITLE = 'Open Dart result'
+const SHARE_CAPTURE_MIN_WIDTH_PX = 640
 
 const waitForImages = async (root: ParentNode): Promise<void> => {
   const images = Array.from(root.querySelectorAll('img'))
@@ -97,9 +97,26 @@ const defaultDownloadBlob = (blob: Blob, fileName: string): void => {
 const isAbortError = (error: unknown): boolean =>
   error instanceof DOMException && error.name === 'AbortError'
 
-const mountBrandedCapture = async (
+const appendShareSiteFooter = (clone: HTMLElement): void => {
+  const body =
+    clone.querySelector<HTMLElement>('[data-part="body"]') ??
+    (clone.lastElementChild instanceof HTMLElement ? clone.lastElementChild : clone)
+
+  const footer = document.createElement('div')
+  footer.textContent = 'opendart.app'
+  footer.style.cssText = [
+    'margin-top:14px',
+    'font-size:14px',
+    'line-height:1.4',
+    'color:rgba(255, 255, 255, 0.85)',
+    'text-decoration:underline',
+    'text-align:right',
+  ].join(';')
+  body.appendChild(footer)
+}
+
+const mountCaptureClone = async (
   source: HTMLElement,
-  playerName: string | null,
 ): Promise<{ frame: HTMLElement; cleanup: () => void }> => {
   const host = document.createElement('div')
   host.setAttribute('aria-hidden', 'true')
@@ -107,46 +124,28 @@ const mountBrandedCapture = async (
     'position:fixed;left:-10000px;top:0;pointer-events:none;opacity:0;z-index:-1;'
   document.body.appendChild(host)
 
-  const root = createRoot(host)
   const cloneNode = source.cloneNode(true)
+  const widthPx = Math.max(
+    Math.ceil(source.getBoundingClientRect().width),
+    SHARE_CAPTURE_MIN_WIDTH_PX,
+  )
 
   if (!(cloneNode instanceof HTMLElement)) {
-    root.unmount()
     host.remove()
     throw new Error('Share capture clone is not an element')
   }
 
-  flushSync(() => {
-    root.render(
-      <ShareResultFrame playerName={playerName}>
-        <div data-share-slot="" />
-      </ShareResultFrame>,
-    )
-  })
-
-  const slot = host.querySelector('[data-share-slot]')
-
-  if (slot === null) {
-    root.unmount()
-    host.remove()
-    throw new Error('Share capture slot missing')
-  }
-
-  slot.appendChild(cloneNode)
+  cloneNode.style.width = `${widthPx}px`
+  cloneNode.style.maxWidth = 'none'
+  cloneNode.style.boxSizing = 'border-box'
+  cloneNode.style.background = '#12182a'
+  appendShareSiteFooter(cloneNode)
+  host.appendChild(cloneNode)
   await waitForImages(host)
 
-  const frame = host.firstElementChild
-
-  if (!(frame instanceof HTMLElement)) {
-    root.unmount()
-    host.remove()
-    throw new Error('Share capture frame missing')
-  }
-
   return {
-    frame,
+    frame: cloneNode,
     cleanup: () => {
-      root.unmount()
       host.remove()
     },
   }
@@ -156,7 +155,7 @@ export const shareElementAsImage = async (
   source: HTMLElement,
   options: ShareElementAsImageOptions = {},
 ): Promise<ShareImageOutcome> => {
-  const playerName = options.playerName ?? null
+  const mode = options.mode ?? 'share'
   const fileName = options.fileName ?? DEFAULT_FILE_NAME
   const shareTitle = options.shareTitle ?? DEFAULT_SHARE_TITLE
   const toPng = options.toPng ?? defaultToPng
@@ -165,7 +164,7 @@ export const shareElementAsImage = async (
   const writeClipboardImage = options.writeClipboardImage ?? defaultWriteClipboardImage
   const downloadBlob = options.downloadBlob ?? defaultDownloadBlob
 
-  const { frame, cleanup } = await mountBrandedCapture(source, playerName)
+  const { frame, cleanup } = await mountCaptureClone(source)
 
   try {
     const dataUrl = await toPng(frame, {
@@ -174,6 +173,12 @@ export const shareElementAsImage = async (
       backgroundColor: '#12182a',
     })
     const blob = await dataUrlToBlob(dataUrl)
+
+    if (mode === 'save') {
+      downloadBlob(blob, fileName)
+      return 'downloaded'
+    }
+
     const file = new File([blob], fileName, { type: blob.type || 'image/png' })
     const shareData: ShareData = { files: [file], title: shareTitle }
 

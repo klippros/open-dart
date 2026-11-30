@@ -2,8 +2,9 @@ import { Box, Dialog, Portal, Stack, Text } from '@chakra-ui/react'
 import { useRef } from 'react'
 import type { StatTimeline, StatTimelinePoint } from '../../lib/analytics/statTimelines'
 import { darkDialogContentProps } from '../darkDialogContentProps'
-import { ShareResultButton } from '../ShareResultImage/ShareResultButton'
+import { ShareResultActions } from '../ShareResultImage/ShareResultActions'
 import { resolveSharePlayerName } from '../ShareResultImage/resolveSharePlayerName'
+import { BrandedSummaryHeader } from '../SessionSummary/BrandedSummaryHeader'
 import { StatTimelineChart } from './StatTimelineChart'
 
 export interface StatTimelineDialogProps {
@@ -38,6 +39,7 @@ export const StatTimelineDialog = ({
   const plottablePoints = timeline.points.filter((point) => point.value !== null)
   const unitLabel = formatPointUnit(timeline.pointUnitLabel, plottablePoints.length)
   const playerName = resolveSharePlayerName(playerNameProp, null)
+  const subtitle = `${timeline.scopeLabel} · ${plottablePoints.length} ${unitLabel} with data`
 
   return (
     <Dialog.Root
@@ -64,17 +66,14 @@ export const StatTimelineDialog = ({
             overflow="hidden"
           >
             <Box ref={shareRootRef} data-share-root="">
-              <Dialog.Header
-                px={{ base: 4, md: 6 }}
-                flexDirection="column"
-                alignItems="flex-start"
-                gap={1}
-              >
-                <Dialog.Title color="white">{timeline.metricLabel}</Dialog.Title>
-                <Dialog.Description color="whiteAlpha.700" fontSize="sm">
-                  {timeline.scopeLabel} · {plottablePoints.length} {unitLabel} with data · select a
-                  point for details, then tap the card to open the session
-                </Dialog.Description>
+              <Dialog.Header px={{ base: 4, md: 6 }}>
+                <Dialog.Title color="white" w="full">
+                  <BrandedSummaryHeader
+                    title={timeline.metricLabel}
+                    subtitle={subtitle}
+                    playerName={playerName}
+                  />
+                </Dialog.Title>
               </Dialog.Header>
               <Dialog.Body px={{ base: 3, md: 6 }} pb={{ base: 4, md: 6 }} overflow="visible">
                 {plottablePoints.length > 0 ? (
@@ -91,14 +90,12 @@ export const StatTimelineDialog = ({
                 )}
               </Dialog.Body>
             </Box>
+            <Text px={{ base: 4, md: 6 }} pb={2} color="whiteAlpha.700" fontSize="sm">
+              Select a point for details, then tap the card to open the session
+            </Text>
             <Dialog.Footer px={{ base: 4, md: 6 }}>
               <Stack w="full">
-                <ShareResultButton
-                  shareRootRef={shareRootRef}
-                  playerName={playerName}
-                  fileName="open-dart-chart.png"
-                  w="full"
-                />
+                <ShareResultActions shareRootRef={shareRootRef} fileName="open-dart-chart.png" />
               </Stack>
             </Dialog.Footer>
           </Dialog.Content>

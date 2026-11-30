@@ -6,7 +6,7 @@ import { isSignInEnabled } from '../../lib/klipprosHost'
 import type { GameSession } from '@open-dart/game/types/gameSession'
 import { getMatchSummaryHeader } from '../../lib/history/sessionSummary'
 import { darkDialogContentProps } from '../darkDialogContentProps'
-import { ShareResultButton } from '../ShareResultImage/ShareResultButton'
+import { ShareResultActions } from '../ShareResultImage/ShareResultActions'
 import { resolveSharePlayerNameFromSession } from '../ShareResultImage/resolveSharePlayerName'
 import { SignInDialog } from '../SignInDialog/SignInDialog'
 import { MatchSummaryBody } from '../SessionSummary/MatchSummaryBody'
@@ -53,7 +53,7 @@ export const MatchSummaryDialog = ({
           <Box ref={shareRootRef} data-share-root="">
             <Dialog.Header>
               <Dialog.Title color="white" w="full">
-                <MatchSummaryTitle header={header} />
+                <MatchSummaryTitle header={header} playerName={playerName} branded />
               </Dialog.Title>
             </Dialog.Header>
             <Dialog.Body>
@@ -73,7 +73,7 @@ export const MatchSummaryDialog = ({
                   <RouterLink to="/play">Finish</RouterLink>
                 </Button>
               </Stack>
-              <ShareResultButton shareRootRef={shareRootRef} playerName={playerName} w="full" />
+              <ShareResultActions shareRootRef={shareRootRef} />
               {showSignIn && (
                 <Button
                   variant="cta"

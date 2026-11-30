@@ -7,7 +7,7 @@ import {
 import type { OnlineMatchHistoryRow } from '../../lib/matchServer/types'
 import { useAuth } from '../../hooks/authContext'
 import { darkDialogContentProps } from '../darkDialogContentProps'
-import { ShareResultButton } from '../ShareResultImage/ShareResultButton'
+import { ShareResultActions } from '../ShareResultImage/ShareResultActions'
 import { resolveSharePlayerName } from '../ShareResultImage/resolveSharePlayerName'
 import { MatchSummaryTitle } from '../SessionSummary/MatchSummaryTitle'
 import { TruncatedName } from '../TruncatedName/TruncatedName'
@@ -66,6 +66,8 @@ export const OnlineMatchSummaryDialog = ({
               <Dialog.Title color="white" w="full">
                 <MatchSummaryTitle
                   header={header}
+                  playerName={playerName}
+                  branded
                   badge={
                     <Badge colorPalette="orange" variant="subtle">
                       Online
@@ -103,7 +105,7 @@ export const OnlineMatchSummaryDialog = ({
           </Box>
           <Dialog.Footer>
             <Stack w="full">
-              <ShareResultButton shareRootRef={shareRootRef} playerName={playerName} w="full" />
+              <ShareResultActions shareRootRef={shareRootRef} />
             </Stack>
           </Dialog.Footer>
           <Dialog.CloseTrigger />

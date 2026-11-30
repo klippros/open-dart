@@ -1,39 +1,44 @@
 import { Button } from '@chakra-ui/react'
-import { faShareNodes } from '@fortawesome/free-solid-svg-icons'
+import { faDownload, faShareNodes } from '@fortawesome/free-solid-svg-icons'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { useRef, useState } from 'react'
 import type { RefObject } from 'react'
+import type { ShareImageMode } from './shareElementAsImage'
 import { shareElementAsImage } from './shareElementAsImage'
 
 export interface ShareResultButtonProps {
   shareRootRef: RefObject<HTMLElement | null>
-  playerName?: string | null
+  mode?: ShareImageMode
   fileName?: string
   w?: string | number
   flex?: string | number
 }
 
-type ShareButtonStatus = 'idle' | 'loading' | 'copied' | 'error'
+type ShareButtonStatus = 'idle' | 'loading' | 'copied' | 'saved' | 'error'
 
-const labelForStatus = (status: ShareButtonStatus): string => {
+const labelForStatus = (mode: ShareImageMode, status: ShareButtonStatus): string => {
   if (status === 'loading') {
-    return 'Sharing…'
+    return mode === 'save' ? 'Saving…' : 'Sharing…'
   }
 
   if (status === 'copied') {
     return 'Copied!'
   }
 
-  if (status === 'error') {
-    return "Couldn't share"
+  if (status === 'saved') {
+    return 'Saved!'
   }
 
-  return 'Share'
+  if (status === 'error') {
+    return mode === 'save' ? "Couldn't save" : "Couldn't share"
+  }
+
+  return mode === 'save' ? 'Save Screenshot' : 'Share Screenshot'
 }
 
 export const ShareResultButton = ({
   shareRootRef,
-  playerName = null,
+  mode = 'share',
   fileName,
   w,
   flex,
@@ -56,7 +61,7 @@ export const ShareResultButton = ({
     }, delayMs)
   }
 
-  const handleShare = async () => {
+  const handleClick = async () => {
     const source = shareRootRef.current
 
     if (source === null) {
@@ -69,10 +74,16 @@ export const ShareResultButton = ({
     setStatus('loading')
 
     try {
-      const outcome = await shareElementAsImage(source, { playerName, fileName })
+      const outcome = await shareElementAsImage(source, { mode, fileName })
 
       if (outcome === 'copied') {
         setStatus('copied')
+        scheduleIdle(2000)
+        return
+      }
+
+      if (outcome === 'downloaded') {
+        setStatus('saved')
         scheduleIdle(2000)
         return
       }
@@ -92,11 +103,14 @@ export const ShareResultButton = ({
       flex={flex}
       disabled={status === 'loading'}
       onClick={() => {
-        void handleShare()
+        void handleClick()
       }}
     >
-      <FontAwesomeIcon icon={faShareNodes} style={{ marginRight: 8 }} />
-      {labelForStatus(status)}
+      <FontAwesomeIcon
+        icon={mode === 'save' ? faDownload : faShareNodes}
+        style={{ marginRight: 8 }}
+      />
+      {labelForStatus(mode, status)}
     </Button>
   )
 }

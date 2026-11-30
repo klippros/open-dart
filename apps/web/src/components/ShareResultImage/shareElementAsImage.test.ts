@@ -1,3 +1,5 @@
+/** @vitest-environment happy-dom */
+
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { shareElementAsImage } from './shareElementAsImage'
 
@@ -13,7 +15,7 @@ afterEach(() => {
 })
 
 describe('shareElementAsImage', () => {
-  it('uses the Web Share API when files can be shared', async () => {
+  it('uses the Web Share API in share mode when files can be shared', async () => {
     const share = vi.fn(async () => undefined)
     const writeClipboardImage = vi.fn(async () => undefined)
     const downloadBlob = vi.fn()
@@ -29,7 +31,7 @@ describe('shareElementAsImage', () => {
     )
 
     const outcome = await shareElementAsImage(source, {
-      playerName: 'Timon',
+      mode: 'share',
       canShare: () => true,
       share,
       writeClipboardImage,
@@ -58,6 +60,7 @@ describe('shareElementAsImage', () => {
     )
 
     const outcome = await shareElementAsImage(source, {
+      mode: 'share',
       canShare: () => false,
       share: vi.fn(async () => undefined),
       writeClipboardImage,
@@ -70,7 +73,9 @@ describe('shareElementAsImage', () => {
     expect(downloadBlob).not.toHaveBeenCalled()
   })
 
-  it('downloads when clipboard write fails', async () => {
+  it('downloads in save mode without opening the share sheet', async () => {
+    const share = vi.fn(async () => undefined)
+    const writeClipboardImage = vi.fn(async () => undefined)
     const downloadBlob = vi.fn()
     const source = document.createElement('div')
     source.textContent = 'summary'
@@ -84,15 +89,17 @@ describe('shareElementAsImage', () => {
     )
 
     const outcome = await shareElementAsImage(source, {
-      canShare: () => false,
-      writeClipboardImage: vi.fn(async () => {
-        throw new Error('denied')
-      }),
+      mode: 'save',
+      canShare: () => true,
+      share,
+      writeClipboardImage,
       downloadBlob,
       toPng: vi.fn(async () => 'data:image/png;base64,aaaa'),
     })
 
     expect(outcome).toBe('downloaded')
+    expect(share).not.toHaveBeenCalled()
+    expect(writeClipboardImage).not.toHaveBeenCalled()
     expect(downloadBlob).toHaveBeenCalledOnce()
   })
 
@@ -111,6 +118,7 @@ describe('shareElementAsImage', () => {
     )
 
     const outcome = await shareElementAsImage(source, {
+      mode: 'share',
       canShare: () => true,
       share: vi.fn(async () => {
         throw new DOMException('Share canceled', 'AbortError')
