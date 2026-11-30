@@ -332,6 +332,7 @@ export const PlayerProfilePage = () => {
       <SessionSummaryDialog
         open={selectedSession !== null}
         session={selectedSession}
+        playerName={displayName}
         onClose={() => {
           setSelectedSession(null)
         }}
@@ -339,6 +340,7 @@ export const PlayerProfilePage = () => {
       <OnlineMatchSummaryDialog
         open={selectedOnlineMatch !== null}
         match={selectedOnlineMatch}
+        playerName={displayName}
         onClose={() => {
           setSelectedOnlineMatch(null)
         }}

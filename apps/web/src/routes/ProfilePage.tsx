@@ -140,6 +140,7 @@ export const ProfilePage = () => {
       <StatTimelineDialog
         open={timelineSelection !== null}
         timeline={activeTimeline}
+        playerName={isSignedIn ? displayName : null}
         onClose={() => {
           setTimelineSelection(null)
         }}
@@ -149,6 +150,7 @@ export const ProfilePage = () => {
         open={selectedSession !== null}
         session={selectedSession}
         initialLegNumber={selectedLegNumber}
+        playerName={isSignedIn ? displayName : null}
         onClose={() => {
           setSelectedSession(null)
           setSelectedLegNumber(null)

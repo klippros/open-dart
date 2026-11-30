@@ -1,11 +1,13 @@
-import { Button, Dialog, Stack } from '@chakra-ui/react'
-import { useState } from 'react'
+import { Box, Button, Dialog, Stack } from '@chakra-ui/react'
+import { useRef, useState } from 'react'
 import { Link as RouterLink } from 'react-router-dom'
 import { useAuth } from '../../hooks/authContext'
 import { isSignInEnabled } from '../../lib/klipprosHost'
 import type { GameSession } from '@open-dart/game/types/gameSession'
 import { getMatchSummaryHeader } from '../../lib/history/sessionSummary'
 import { darkDialogContentProps } from '../darkDialogContentProps'
+import { ShareResultActions } from '../ShareResultImage/ShareResultActions'
+import { resolveSharePlayerNameFromSession } from '../ShareResultImage/resolveSharePlayerName'
 import { SignInDialog } from '../SignInDialog/SignInDialog'
 import { MatchSummaryBody } from '../SessionSummary/MatchSummaryBody'
 import { MatchSummaryTitle } from '../SessionSummary/MatchSummaryTitle'
@@ -23,10 +25,12 @@ export const MatchSummaryDialog = ({
   onPlayAgain,
   onUndoLastDart,
 }: MatchSummaryDialogProps) => {
-  const { user, isConfigured } = useAuth()
+  const { user, profile, isConfigured } = useAuth()
   const [signInDialogOpen, setSignInDialogOpen] = useState(false)
+  const shareRootRef = useRef<HTMLDivElement>(null)
   const header = getMatchSummaryHeader(session)
   const showSignIn = isSignInEnabled && isConfigured && user === null
+  const playerName = resolveSharePlayerNameFromSession(session, profile?.displayName)
 
   return (
     <Dialog.Root
@@ -46,14 +50,16 @@ export const MatchSummaryDialog = ({
           w="full"
           maxW={{ base: 'calc(100vw - 2rem)', sm: '28rem', md: '36rem', lg: '42rem' }}
         >
-          <Dialog.Header>
-            <Dialog.Title color="white" w="full">
-              <MatchSummaryTitle header={header} />
-            </Dialog.Title>
-          </Dialog.Header>
-          <Dialog.Body>
-            <MatchSummaryBody session={session} />
-          </Dialog.Body>
+          <Box ref={shareRootRef} data-share-root="">
+            <Dialog.Header>
+              <Dialog.Title color="white" w="full">
+                <MatchSummaryTitle header={header} playerName={playerName} branded />
+              </Dialog.Title>
+            </Dialog.Header>
+            <Dialog.Body>
+              <MatchSummaryBody session={session} />
+            </Dialog.Body>
+          </Box>
           <Dialog.Footer>
             <Stack gap={3} w="full">
               <Stack direction={{ base: 'column', sm: 'row' }} gap={3} w="full">
@@ -67,6 +73,7 @@ export const MatchSummaryDialog = ({
                   <RouterLink to="/play">Finish</RouterLink>
                 </Button>
               </Stack>
+              <ShareResultActions shareRootRef={shareRootRef} />
               {showSignIn && (
                 <Button
                   variant="cta"
