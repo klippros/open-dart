@@ -79,6 +79,45 @@ const defaultCanShare = (data: ShareData): boolean => {
   }
 }
 
+/** True when the OS share sheet can take an image file (Chrome/Safari; not Firefox). */
+export const canShareImageFiles = (
+  canShare: (data: ShareData) => boolean = defaultCanShare,
+): boolean => {
+  if (typeof File === 'undefined') {
+    return false
+  }
+
+  const probe = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'probe.png', {
+    type: PNG_MIME,
+  })
+
+  return canShare({ files: [probe] })
+}
+
+/** True when clipboard image write is a viable Share fallback (desktop). */
+export const canWriteClipboardPng = (): boolean => {
+  if (
+    typeof navigator === 'undefined' ||
+    navigator.clipboard === undefined ||
+    typeof navigator.clipboard.write !== 'function' ||
+    typeof ClipboardItem === 'undefined'
+  ) {
+    return false
+  }
+
+  if (typeof ClipboardItem.supports === 'function') {
+    return ClipboardItem.supports(PNG_MIME)
+  }
+
+  // Engines without supports() (older Safari) can still write image/png.
+  return true
+}
+
+/** Share is only useful when it can do something other than a plain download. */
+export const supportsDistinctShareAction = (
+  canShare: (data: ShareData) => boolean = defaultCanShare,
+): boolean => canShareImageFiles(canShare) || canWriteClipboardPng()
+
 const defaultShare = async (data: ShareData): Promise<void> => {
   if (typeof navigator === 'undefined' || typeof navigator.share !== 'function') {
     throw new Error('Web Share API unavailable')
