@@ -1,7 +1,7 @@
 /** @vitest-environment happy-dom */
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { shareElementAsImage } from './shareElementAsImage'
+import { prepareCloneForCapture, shareElementAsImage } from './shareElementAsImage'
 
 vi.mock('html-to-image', () => ({
   toPng: vi.fn(async () => 'data:image/png;base64,aaaa'),
@@ -12,6 +12,22 @@ const pngBlob = new Blob([new Uint8Array([1, 2, 3])], { type: 'image/png' })
 afterEach(() => {
   vi.unstubAllGlobals()
   document.body.replaceChildren()
+})
+
+describe('prepareCloneForCapture', () => {
+  it('replaces excluded selectors with the selection label', () => {
+    const root = document.createElement('div')
+    const selector = document.createElement('div')
+    selector.setAttribute('data-share-exclude', 'true')
+    selector.setAttribute('data-share-selection', 'Leg 2')
+    selector.textContent = 'Match Leg 1 Leg 2'
+    root.appendChild(selector)
+
+    prepareCloneForCapture(root)
+
+    expect(root.querySelector('[data-share-exclude]')).toBeNull()
+    expect(root.textContent).toBe('Leg 2')
+  })
 })
 
 describe('shareElementAsImage', () => {

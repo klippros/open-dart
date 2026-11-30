@@ -97,6 +97,31 @@ const defaultDownloadBlob = (blob: Blob, fileName: string): void => {
 const isAbortError = (error: unknown): boolean =>
   error instanceof DOMException && error.name === 'AbortError'
 
+export const prepareCloneForCapture = (clone: HTMLElement): void => {
+  const excludedNodes = Array.from(clone.querySelectorAll('[data-share-exclude]'))
+
+  for (const excluded of excludedNodes) {
+    const selection = excluded.getAttribute('data-share-selection')?.trim()
+
+    if (selection !== undefined && selection !== '') {
+      const label = document.createElement('div')
+      label.textContent = selection
+      label.style.cssText = [
+        'font-size:14px',
+        'line-height:1.4',
+        'color:rgba(255, 255, 255, 0.7)',
+        'text-transform:uppercase',
+        'letter-spacing:0.08em',
+        'margin-bottom:12px',
+      ].join(';')
+      excluded.replaceWith(label)
+      continue
+    }
+
+    excluded.remove()
+  }
+}
+
 const appendShareSiteFooter = (clone: HTMLElement): void => {
   const body =
     clone.querySelector<HTMLElement>('[data-part="body"]') ??
@@ -139,6 +164,7 @@ const mountCaptureClone = async (
   cloneNode.style.maxWidth = 'none'
   cloneNode.style.boxSizing = 'border-box'
   cloneNode.style.background = '#12182a'
+  prepareCloneForCapture(cloneNode)
   appendShareSiteFooter(cloneNode)
   host.appendChild(cloneNode)
   await waitForImages(host)
