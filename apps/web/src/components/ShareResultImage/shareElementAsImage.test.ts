@@ -2,9 +2,12 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
+  canShareImageFiles,
+  canWriteClipboardPng,
   deliverCapturedImage,
   prepareCloneForCapture,
   shareElementAsImage,
+  supportsDistinctShareAction,
 } from './shareElementAsImage'
 
 vi.mock('html-to-image', () => ({
@@ -31,6 +34,18 @@ describe('prepareCloneForCapture', () => {
 
     expect(root.querySelector('[data-share-exclude]')).toBeNull()
     expect(root.textContent).toBe('Leg 2')
+  })
+})
+
+describe('share capability detection', () => {
+  it('detects file share support from canShare', () => {
+    expect(canShareImageFiles(() => true)).toBe(true)
+    expect(canShareImageFiles(() => false)).toBe(false)
+  })
+
+  it('requires a distinct share path before showing Share', () => {
+    expect(supportsDistinctShareAction(() => true)).toBe(true)
+    expect(supportsDistinctShareAction(() => false)).toBe(canWriteClipboardPng())
   })
 })
 
