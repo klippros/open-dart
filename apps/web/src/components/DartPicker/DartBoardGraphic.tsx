@@ -16,7 +16,6 @@ import {
   describeRingSegment,
   getSegmentAngles,
   polarToCartesian,
-  toBoardWorldPoint,
 } from './dartboardLayout'
 import type { CenterZone } from './dartboardLayout'
 
@@ -36,6 +35,11 @@ const describeCenterHalf = (sweep: 0 | 1): string =>
   `M ${DARTBOARD_CENTER} ${DARTBOARD_CENTER - DARTBOARD_CENTER_RADIUS} A ${DARTBOARD_CENTER_RADIUS} ${DARTBOARD_CENTER_RADIUS} 0 0 ${sweep} ${DARTBOARD_CENTER} ${DARTBOARD_CENTER + DARTBOARD_CENTER_RADIUS} Z`
 
 const SEGMENT_HOVER_FILL = lightenHex(DARTBOARD_COLORS.segmentLight)
+/** Enlarge the aimed segment in place; board zoom level stays unchanged. */
+const SEGMENT_EMPHASIS_SCALE = 1.22
+const SEGMENT_MID_RADIUS = (DARTBOARD_INNER_RADIUS + DARTBOARD_OUTER_RADIUS) / 2
+const SEGMENT_LABEL_FONT_SIZE = 22
+const SEGMENT_LABEL_EMPHASIS_FONT_SIZE = 26
 
 const getCenterHalfFill = (
   zone: CenterZone,
@@ -102,6 +106,49 @@ const BoardDividerLine = ({
   />
 )
 
+const EmphasizedNumberSegment = ({ number }: { number: number }) => {
+  const index = DARTBOARD_NUMBERS.findIndex((entry) => entry === number)
+
+  if (index < 0) {
+    return null
+  }
+
+  const { start, end, mid } = getSegmentAngles(index)
+  const scaleOrigin = polarToCartesian(DARTBOARD_CENTER, DARTBOARD_CENTER, SEGMENT_MID_RADIUS, mid)
+  const labelPosition = polarToCartesian(
+    DARTBOARD_CENTER,
+    DARTBOARD_CENTER,
+    DARTBOARD_NUMBER_LABEL_RADIUS,
+    mid,
+  )
+
+  return (
+    <g
+      transform={`translate(${scaleOrigin.x} ${scaleOrigin.y}) scale(${SEGMENT_EMPHASIS_SCALE}) translate(${-scaleOrigin.x} ${-scaleOrigin.y})`}
+      pointerEvents="none"
+    >
+      <path
+        d={describeRingSegment(
+          DARTBOARD_CENTER,
+          DARTBOARD_CENTER,
+          DARTBOARD_INNER_RADIUS,
+          DARTBOARD_OUTER_RADIUS,
+          start,
+          end,
+        )}
+        fill={SEGMENT_HOVER_FILL}
+      />
+      <BoardLabel
+        x={labelPosition.x}
+        y={labelPosition.y}
+        fontSize={SEGMENT_LABEL_EMPHASIS_FONT_SIZE}
+      >
+        {number}
+      </BoardLabel>
+    </g>
+  )
+}
+
 export const DartBoardGraphic = ({
   hoveredNumber,
   hoveredCenterZone,
@@ -129,53 +176,53 @@ export const DartBoardGraphic = ({
       transform={`rotate(${DARTBOARD_SEGMENT_ROTATION}, ${DARTBOARD_CENTER}, ${DARTBOARD_CENTER})`}
     >
       {DARTBOARD_NUMBERS.map((number, index) => {
-        const { start, end } = getSegmentAngles(index)
+        const { start, end, mid } = getSegmentAngles(index)
         const isHovered = hoveredNumber === number
         const fill = index % 2 === 0 ? DARTBOARD_COLORS.segmentDark : DARTBOARD_COLORS.segmentLight
+        const labelPosition = polarToCartesian(
+          DARTBOARD_CENTER,
+          DARTBOARD_CENTER,
+          DARTBOARD_NUMBER_LABEL_RADIUS,
+          mid,
+        )
 
         return (
-          <path
-            key={number}
-            d={describeRingSegment(
-              DARTBOARD_CENTER,
-              DARTBOARD_CENTER,
-              DARTBOARD_INNER_RADIUS,
-              DARTBOARD_OUTER_RADIUS,
-              start,
-              end,
+          <g key={number}>
+            <path
+              d={describeRingSegment(
+                DARTBOARD_CENTER,
+                DARTBOARD_CENTER,
+                DARTBOARD_INNER_RADIUS,
+                DARTBOARD_OUTER_RADIUS,
+                start,
+                end,
+              )}
+              fill={isHovered ? SEGMENT_HOVER_FILL : fill}
+              style={{ cursor: inputDisabled ? 'default' : 'pointer' }}
+              onPointerDown={(event) => {
+                onNumberPointerDown(number, event)
+              }}
+              onMouseEnter={() => {
+                onNumberHover(number)
+              }}
+              onMouseLeave={() => {
+                onNumberHover(null)
+              }}
+            />
+            {isHovered ? null : (
+              <BoardLabel
+                x={labelPosition.x}
+                y={labelPosition.y}
+                fontSize={SEGMENT_LABEL_FONT_SIZE}
+              >
+                {number}
+              </BoardLabel>
             )}
-            fill={isHovered ? SEGMENT_HOVER_FILL : fill}
-            style={{ cursor: inputDisabled ? 'default' : 'pointer' }}
-            onPointerDown={(event) => {
-              onNumberPointerDown(number, event)
-            }}
-            onMouseEnter={() => {
-              onNumberHover(number)
-            }}
-            onMouseLeave={() => {
-              onNumberHover(null)
-            }}
-          />
+          </g>
         )
       })}
+      {hoveredNumber === null ? null : <EmphasizedNumberSegment number={hoveredNumber} />}
     </g>
-
-    {DARTBOARD_NUMBERS.map((number, index) => {
-      const { mid } = getSegmentAngles(index)
-      const localPosition = polarToCartesian(
-        DARTBOARD_CENTER,
-        DARTBOARD_CENTER,
-        DARTBOARD_NUMBER_LABEL_RADIUS,
-        mid,
-      )
-      const labelPosition = toBoardWorldPoint(localPosition.x, localPosition.y)
-
-      return (
-        <BoardLabel key={`label-${number}`} x={labelPosition.x} y={labelPosition.y} fontSize={22}>
-          {number}
-        </BoardLabel>
-      )
-    })}
 
     <path
       d={describeCenterHalf(0)}
