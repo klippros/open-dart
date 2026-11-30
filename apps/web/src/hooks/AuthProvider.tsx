@@ -39,6 +39,13 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const currentUserId = useRef<string | null>(null)
 
   const applyUser = useCallback(async (nextUser: User | null) => {
+    // Supabase re-emits SIGNED_IN when a tab regains focus even if the
+    // session did not change. Skip re-fetching the profile and restarting
+    // sync so profile pages do not hot-reload on refocus.
+    if (nextUser !== null && currentUserId.current === nextUser.id) {
+      return
+    }
+
     currentUserId.current = nextUser?.id ?? null
     setUser(nextUser)
 

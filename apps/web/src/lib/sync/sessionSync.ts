@@ -387,11 +387,21 @@ export const stopSessionSync = (): void => {
   activeSync = null
 }
 
-export const retrySessionSync = (): Promise<void> =>
-  runSync(async (sync) => {
+export const retrySessionSync = (): Promise<void> => {
+  // Tab focus retries this via visibilitychange. Skip when there is nothing
+  // queued so SyncStatus does not bounce and profile pages do not reload.
+  if (
+    loadQueuedIds(browserLocalStorage).length === 0 &&
+    loadQueuedDeletionIds(browserLocalStorage).length === 0
+  ) {
+    return Promise.resolve()
+  }
+
+  return runSync(async (sync) => {
     await flushQueuedDeletions(sync)
     await flushQueuedSessions(sync)
   })
+}
 
 export const queueCompletedSessionSync = (session: GameSession): void => {
   if (
