@@ -15,9 +15,20 @@ export interface ShareElementAsImageOptions {
   downloadBlob?: (blob: Blob, fileName: string) => void
 }
 
+export interface DeliverCapturedImageOptions {
+  mode?: ShareImageMode
+  fileName?: string
+  shareTitle?: string
+  canShare?: (data: ShareData) => boolean
+  share?: (data: ShareData) => Promise<void>
+  writeClipboardImage?: (blob: Blob) => Promise<void>
+  downloadBlob?: (blob: Blob, fileName: string) => void
+}
+
 const DEFAULT_FILE_NAME = 'open-dart-result.png'
 const DEFAULT_SHARE_TITLE = 'Open Dart result'
 const SHARE_CAPTURE_MIN_WIDTH_PX = 640
+const PNG_MIME = 'image/png'
 
 const waitForImages = async (root: ParentNode): Promise<void> => {
   const images = Array.from(root.querySelectorAll('img'))
@@ -46,7 +57,14 @@ const waitForImages = async (root: ParentNode): Promise<void> => {
 
 const dataUrlToBlob = async (dataUrl: string): Promise<Blob> => {
   const response = await fetch(dataUrl)
-  return response.blob()
+  const blob = await response.blob()
+
+  if (blob.type === PNG_MIME) {
+    return blob
+  }
+
+  // Android canShare is picky about MIME types on File payloads.
+  return new Blob([blob], { type: PNG_MIME })
 }
 
 const defaultCanShare = (data: ShareData): boolean => {
@@ -79,7 +97,7 @@ const defaultWriteClipboardImage = async (blob: Blob): Promise<void> => {
     throw new Error('Clipboard image write unavailable')
   }
 
-  await navigator.clipboard.write([new ClipboardItem({ [blob.type]: blob })])
+  await navigator.clipboard.write([new ClipboardItem({ [blob.type || PNG_MIME]: blob })])
 }
 
 const defaultDownloadBlob = (blob: Blob, fileName: string): void => {
@@ -96,6 +114,31 @@ const defaultDownloadBlob = (blob: Blob, fileName: string): void => {
 
 const isAbortError = (error: unknown): boolean =>
   error instanceof DOMException && error.name === 'AbortError'
+
+export const prepareCloneForCapture = (clone: HTMLElement): void => {
+  const excludedNodes = Array.from(clone.querySelectorAll('[data-share-exclude]'))
+
+  for (const excluded of excludedNodes) {
+    const selection = excluded.getAttribute('data-share-selection')?.trim()
+
+    if (selection !== undefined && selection !== '') {
+      const label = document.createElement('div')
+      label.textContent = selection
+      label.style.cssText = [
+        'font-size:14px',
+        'line-height:1.4',
+        'color:rgba(255, 255, 255, 0.7)',
+        'text-transform:uppercase',
+        'letter-spacing:0.08em',
+        'margin-bottom:12px',
+      ].join(';')
+      excluded.replaceWith(label)
+      continue
+    }
+
+    excluded.remove()
+  }
+}
 
 const appendShareSiteFooter = (clone: HTMLElement): void => {
   const body =
@@ -139,6 +182,7 @@ const mountCaptureClone = async (
   cloneNode.style.maxWidth = 'none'
   cloneNode.style.boxSizing = 'border-box'
   cloneNode.style.background = '#12182a'
+  prepareCloneForCapture(cloneNode)
   appendShareSiteFooter(cloneNode)
   host.appendChild(cloneNode)
   await waitForImages(host)
@@ -151,19 +195,11 @@ const mountCaptureClone = async (
   }
 }
 
-export const shareElementAsImage = async (
+export const captureElementAsPngBlob = async (
   source: HTMLElement,
-  options: ShareElementAsImageOptions = {},
-): Promise<ShareImageOutcome> => {
-  const mode = options.mode ?? 'share'
-  const fileName = options.fileName ?? DEFAULT_FILE_NAME
-  const shareTitle = options.shareTitle ?? DEFAULT_SHARE_TITLE
+  options: Pick<ShareElementAsImageOptions, 'toPng'> = {},
+): Promise<Blob> => {
   const toPng = options.toPng ?? defaultToPng
-  const canShare = options.canShare ?? defaultCanShare
-  const share = options.share ?? defaultShare
-  const writeClipboardImage = options.writeClipboardImage ?? defaultWriteClipboardImage
-  const downloadBlob = options.downloadBlob ?? defaultDownloadBlob
-
   const { frame, cleanup } = await mountCaptureClone(source)
 
   try {
@@ -172,35 +208,63 @@ export const shareElementAsImage = async (
       pixelRatio: 2,
       backgroundColor: '#12182a',
     })
-    const blob = await dataUrlToBlob(dataUrl)
 
-    if (mode === 'save') {
-      downloadBlob(blob, fileName)
-      return 'downloaded'
-    }
-
-    const file = new File([blob], fileName, { type: blob.type || 'image/png' })
-    const shareData: ShareData = { files: [file], title: shareTitle }
-
-    if (canShare(shareData)) {
-      try {
-        await share(shareData)
-        return 'shared'
-      } catch (error) {
-        if (isAbortError(error)) {
-          return 'cancelled'
-        }
-      }
-    }
-
-    try {
-      await writeClipboardImage(blob)
-      return 'copied'
-    } catch {
-      downloadBlob(blob, fileName)
-      return 'downloaded'
-    }
+    return await dataUrlToBlob(dataUrl)
   } finally {
     cleanup()
   }
+}
+
+export const deliverCapturedImage = async (
+  blob: Blob,
+  options: DeliverCapturedImageOptions = {},
+): Promise<ShareImageOutcome> => {
+  const mode = options.mode ?? 'share'
+  const fileName = options.fileName ?? DEFAULT_FILE_NAME
+  const shareTitle = options.shareTitle ?? DEFAULT_SHARE_TITLE
+  const canShare = options.canShare ?? defaultCanShare
+  const share = options.share ?? defaultShare
+  const writeClipboardImage = options.writeClipboardImage ?? defaultWriteClipboardImage
+  const downloadBlob = options.downloadBlob ?? defaultDownloadBlob
+
+  if (mode === 'save') {
+    downloadBlob(blob, fileName)
+    return 'downloaded'
+  }
+
+  const file = new File([blob], fileName, { type: blob.type || PNG_MIME })
+  const shareData: ShareData = { files: [file], title: shareTitle }
+  const supportsFileShare = canShare(shareData)
+
+  if (supportsFileShare) {
+    try {
+      await share(shareData)
+      return 'shared'
+    } catch (error) {
+      if (isAbortError(error)) {
+        return 'cancelled'
+      }
+
+      // Do not fall through to download — that makes Share identical to Save on
+      // Android when capture burns the user-activation window.
+      throw error
+    }
+  }
+
+  try {
+    await writeClipboardImage(blob)
+    return 'copied'
+  } catch {
+    downloadBlob(blob, fileName)
+    return 'downloaded'
+  }
+}
+
+export const shareElementAsImage = async (
+  source: HTMLElement,
+  options: ShareElementAsImageOptions = {},
+): Promise<ShareImageOutcome> => {
+  const blob = await captureElementAsPngBlob(source, { toPng: options.toPng })
+
+  return deliverCapturedImage(blob, options)
 }

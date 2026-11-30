@@ -14,6 +14,9 @@ const scopeButtonStyle = (isSelected: boolean) =>
     ? { variant: 'emphasis' as const }
     : { variant: 'ghost' as const, color: 'whiteAlpha.800' }
 
+const scopeLabel = (scope: MatchStatsScope): string =>
+  scope === 'match' ? 'Match' : `Leg ${scope}`
+
 export const MatchStatsScopeSelector = ({
   legNumbers,
   selectedScope,
@@ -31,46 +34,46 @@ export const MatchStatsScopeSelector = ({
     })),
   ]
 
-  if (legNumbers.length > 5) {
-    return (
-      <Stack gap={2}>
-        <Text fontSize="sm" color="whiteAlpha.700">
-          Stats for
-        </Text>
-        <DropdownSelect
-          label="Stats for"
-          fullWidth
-          value={String(selectedScope)}
-          options={options.map((option) => ({
-            value: String(option.scope),
-            label: option.label,
-          }))}
-          onChange={(value) => {
-            onScopeChange(value === 'match' ? 'match' : Number(value))
-          }}
-        />
-      </Stack>
-    )
-  }
-
   return (
-    <HStack gap={2} flexWrap="wrap">
-      {options.map((option) => {
-        const isSelected = selectedScope === option.scope
-
-        return (
-          <Button
-            key={String(option.scope)}
-            size="sm"
-            {...scopeButtonStyle(isSelected)}
-            onClick={() => {
-              onScopeChange(option.scope)
+    <div data-share-exclude="true" data-share-selection={scopeLabel(selectedScope)}>
+      {legNumbers.length > 5 ? (
+        <Stack gap={2}>
+          <Text fontSize="sm" color="whiteAlpha.700">
+            Stats for
+          </Text>
+          <DropdownSelect
+            label="Stats for"
+            fullWidth
+            value={String(selectedScope)}
+            options={options.map((option) => ({
+              value: String(option.scope),
+              label: option.label,
+            }))}
+            onChange={(value) => {
+              onScopeChange(value === 'match' ? 'match' : Number(value))
             }}
-          >
-            {option.label}
-          </Button>
-        )
-      })}
-    </HStack>
+          />
+        </Stack>
+      ) : (
+        <HStack gap={2} flexWrap="wrap">
+          {options.map((option) => {
+            const isSelected = selectedScope === option.scope
+
+            return (
+              <Button
+                key={String(option.scope)}
+                size="sm"
+                {...scopeButtonStyle(isSelected)}
+                onClick={() => {
+                  onScopeChange(option.scope)
+                }}
+              >
+                {option.label}
+              </Button>
+            )
+          })}
+        </HStack>
+      )}
+    </div>
   )
 }
