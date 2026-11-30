@@ -54,101 +54,79 @@ const formatShanghaiOutcomes = (visit: Visit): string => {
     .join(' ')
 }
 
-const ShanghaiRows = ({ visits, title }: { visits: Visit[]; title: string }) => (
-  <Stack gap={2}>
-    <Text fontSize="sm" color="whiteAlpha.700" textTransform="uppercase" letterSpacing="0.08em">
-      {title}
-    </Text>
-    <Stack gap={1}>
-      {visits.map((visit) => {
-        const targetLabel = getJdcChallengeVisitTargetLabel(visit) ?? '?'
-        const isShanghai = getJdcChallengeVisitIsShanghai(visit)
+const ShanghaiRows = ({ visits }: { visits: Visit[] }) => (
+  <Stack gap={1}>
+    {visits.map((visit) => {
+      const targetLabel = getJdcChallengeVisitTargetLabel(visit) ?? '?'
+      const isShanghai = getJdcChallengeVisitIsShanghai(visit)
 
-        return (
-          <Flex
-            key={visit.visitIndex}
-            justify="space-between"
-            gap={3}
-            borderBottomWidth="1px"
-            borderColor="whiteAlpha.100"
-            pb={1}
-          >
-            <Flex gap={2} align="center" minW="2.5rem">
-              <Text color="whiteAlpha.800" fontSize="sm">
-                {targetLabel}
-              </Text>
-              {isShanghai ? (
-                <Box
-                  as="span"
-                  color="yellow.300"
-                  fontSize="sm"
-                  aria-label="Shanghai"
-                  lineHeight="1"
-                >
-                  <FontAwesomeIcon
-                    icon={faStar}
-                    aria-hidden
-                    style={{ height: '0.85em', width: '0.85em' }}
-                  />
-                </Box>
-              ) : null}
-            </Flex>
-            <Flex gap={4} align="baseline">
-              <Text color="whiteAlpha.800" fontSize="sm" fontFamily="mono" letterSpacing="0.08em">
-                {formatShanghaiOutcomes(visit)}
-              </Text>
-              <Text
-                color="white"
-                fontSize="sm"
-                fontWeight="semibold"
-                minW="2.5rem"
-                textAlign="right"
-              >
-                {visit.visitScore}
-              </Text>
-            </Flex>
+      return (
+        <Flex
+          key={visit.visitIndex}
+          justify="space-between"
+          gap={3}
+          borderBottomWidth="1px"
+          borderColor="whiteAlpha.100"
+          pb={1}
+        >
+          <Flex gap={2} align="center" minW="2.5rem">
+            <Text color="whiteAlpha.800" fontSize="sm">
+              {targetLabel}
+            </Text>
+            {isShanghai ? (
+              <Box as="span" color="yellow.300" fontSize="sm" aria-label="Shanghai" lineHeight="1">
+                <FontAwesomeIcon
+                  icon={faStar}
+                  aria-hidden
+                  style={{ height: '0.85em', width: '0.85em' }}
+                />
+              </Box>
+            ) : null}
           </Flex>
-        )
-      })}
-    </Stack>
+          <Flex gap={4} align="baseline">
+            <Text color="whiteAlpha.800" fontSize="sm" fontFamily="mono" letterSpacing="0.08em">
+              {formatShanghaiOutcomes(visit)}
+            </Text>
+            <Text color="white" fontSize="sm" fontWeight="semibold" minW="2.5rem" textAlign="right">
+              {visit.visitScore}
+            </Text>
+          </Flex>
+        </Flex>
+      )
+    })}
   </Stack>
 )
 
 const DoublesGrid = ({ visits }: { visits: Visit[] }) => (
-  <Stack gap={2}>
-    <Text fontSize="sm" color="whiteAlpha.700" textTransform="uppercase" letterSpacing="0.08em">
-      Doubles
-    </Text>
-    <SimpleGrid columns={7} gap={1.5}>
-      {visits.flatMap((visit) => {
-        const labels = (getJdcChallengeVisitTargetLabel(visit) ?? '').split(' · ')
-        const points = getJdcChallengeVisitDartPoints(visit)
+  <SimpleGrid columns={7} gap={1.5}>
+    {visits.flatMap((visit) => {
+      const labels = (getJdcChallengeVisitTargetLabel(visit) ?? '').split(' · ')
+      const points = getJdcChallengeVisitDartPoints(visit)
 
-        return visit.darts.map((_, dartIndex) => {
-          const label = labels[dartIndex] ?? `Dart ${dartIndex + 1}`
-          const hit = (points[dartIndex] ?? 0) > 0
+      return visit.darts.map((_, dartIndex) => {
+        const label = labels[dartIndex] ?? `Dart ${dartIndex + 1}`
+        const hit = (points[dartIndex] ?? 0) > 0
 
-          return (
-            <Box
-              key={`${visit.visitIndex}-${label}`}
-              borderRadius="6px"
-              borderWidth="1px"
-              borderColor={hit ? 'green.400' : 'whiteAlpha.200'}
-              bg={hit ? 'green.500' : 'whiteAlpha.50'}
-              color={hit ? 'white' : 'whiteAlpha.500'}
-              px={1}
-              py={1.5}
-              textAlign="center"
-            >
-              <Text fontSize="xs" fontWeight="semibold" lineHeight="1">
-                {label}
-              </Text>
-            </Box>
-          )
-        })
-      })}
-    </SimpleGrid>
-  </Stack>
+        return (
+          <Box
+            key={`${visit.visitIndex}-${label}`}
+            borderRadius="6px"
+            borderWidth="1px"
+            borderColor={hit ? 'green.400' : 'whiteAlpha.200'}
+            bg={hit ? 'green.500' : 'whiteAlpha.50'}
+            color={hit ? 'white' : 'whiteAlpha.500'}
+            px={1}
+            py={1.5}
+            textAlign="center"
+          >
+            <Text fontSize="xs" fontWeight="semibold" lineHeight="1">
+              {label}
+            </Text>
+          </Box>
+        )
+      })
+    })}
+  </SimpleGrid>
 )
 
 export const JdcChallengeSummaryPanel = ({ session }: JdcChallengeSummaryPanelProps) => {
@@ -203,9 +181,9 @@ export const JdcChallengeSummaryPanel = ({ session }: JdcChallengeSummaryPanelPr
         </SimpleGrid>
       </Stack>
 
-      <ShanghaiRows visits={shanghaiLow} title="Shanghai 10–15" />
+      <ShanghaiRows visits={shanghaiLow} />
       <DoublesGrid visits={doubles} />
-      <ShanghaiRows visits={shanghaiHigh} title="Shanghai 15–20" />
+      <ShanghaiRows visits={shanghaiHigh} />
     </Stack>
   )
 }

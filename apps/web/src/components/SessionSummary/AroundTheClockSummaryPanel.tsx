@@ -21,6 +21,11 @@ export const AroundTheClockSummaryPanel = ({ session }: AroundTheClockSummaryPan
   return (
     <SimpleGrid columns={{ base: 1, sm: 2 }} gap={3}>
       <StatCard
+        label="Darts thrown"
+        value={formatInteger(stats.dartsThrown)}
+        detail={formatPerFieldDetail(stats.avgDartsPerField)}
+      />
+      <StatCard
         label="Fields completed"
         value={`${stats.fieldsCompleted}/${stats.totalFields}`}
         detail={
@@ -30,11 +35,6 @@ export const AroundTheClockSummaryPanel = ({ session }: AroundTheClockSummaryPan
               ? undefined
               : `Stopped on ${stats.currentTargetLabel}`
         }
-      />
-      <StatCard
-        label="Darts thrown"
-        value={formatInteger(stats.dartsThrown)}
-        detail={formatPerFieldDetail(stats.avgDartsPerField)}
       />
     </SimpleGrid>
   )

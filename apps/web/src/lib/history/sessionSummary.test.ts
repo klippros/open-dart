@@ -135,7 +135,7 @@ describe('sessionSummary', () => {
           visits: [],
         }),
       ),
-    ).toBe('0 visits · Hit every target through bull')
+    ).toBe('0 visits · 0 darts · Hit every target through bull')
   })
 
   it('summarizes early finishes for open-ended practice modes', () => {
@@ -316,7 +316,7 @@ describe('sessionSummary', () => {
     ).toBe('2:1')
   })
 
-  it('labels solo checkouts from the score detail', () => {
+  it('omits a result label for solo x01 checkouts', () => {
     expect(
       getMatchResultLabel(
         sampleSession({
@@ -335,7 +335,7 @@ describe('sessionSummary', () => {
           ],
         }),
       ),
-    ).toBe('Checked out from 50')
+    ).toBeNull()
   })
 
   it('labels practice scores without win sentences', () => {
@@ -368,7 +368,7 @@ describe('sessionSummary', () => {
           visits: [],
         }),
       ),
-    ).toBeNull()
+    ).toBe('0')
 
     expect(
       getMatchResultLabel(

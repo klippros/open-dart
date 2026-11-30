@@ -13,12 +13,10 @@ import { gameModeDefinitions } from '@open-dart/game/game/gameModeDefinitions'
 import {
   isX01Config,
   isAroundTheClockConfig,
-  isBigNumbersConfig,
   isBullRunConfig,
   isClaimTheBoardConfig,
   isNinetyNineDartsConfig,
 } from '@open-dart/game/game/gameConfigGuards'
-import { getBigNumbersConfigLabel } from '@open-dart/game/bigNumbers/bigNumbersConfig'
 import { getBullRunConfigLabel } from '@open-dart/game/bullRun/bullRunConfig'
 import {
   getAroundTheClockAimModeLabel,
@@ -66,6 +64,22 @@ const pickResultDetail = (details: string[]): string | null => {
 }
 
 export const getMatchResultLabel = (session: GameSession): string | null => {
+  if (session.mode === GameModeId.BigNumbers || session.mode === GameModeId.OneTwentyOne) {
+    return null
+  }
+
+  if (session.mode === GameModeId.AroundTheClock) {
+    const stats = computeAroundTheClockSingleSessionStats(session)
+
+    return stats === null ? null : String(stats.dartsThrown)
+  }
+
+  if (session.mode === GameModeId.Bob27) {
+    const finalScore = getPrimaryPlayerVisits(session).at(-1)?.scoreAfter
+
+    return finalScore === undefined ? null : String(finalScore)
+  }
+
   const { matchProgress } = session
 
   if (matchProgress !== undefined) {
@@ -84,6 +98,10 @@ export const getMatchResultLabel = (session: GameSession): string | null => {
     if (session.players.length > 2) {
       return formatLegWinLine(session.players, matchProgress)
     }
+  }
+
+  if (session.mode === GameModeId.X01) {
+    return null
   }
 
   return pickResultDetail(getMatchSummary(session).details)
@@ -116,10 +134,6 @@ export const getSessionModeLabel = (session: GameSession): string => {
 
   if (isBullRunConfig(session.mode, session.config)) {
     return `${gameModeDefinitions[session.mode].label} · ${getBullRunConfigLabel(session.config)}`
-  }
-
-  if (isBigNumbersConfig(session.mode, session.config)) {
-    return `${gameModeDefinitions[session.mode].label} · ${getBigNumbersConfigLabel(session.config)}`
   }
 
   return gameModeDefinitions[session.mode].label
@@ -230,7 +244,7 @@ export const getMatchSummary = (session: GameSession): MatchSummary => {
     const details = [`${visitCount} visit${visitCount === 1 ? '' : 's'}`]
 
     if (finalScore !== undefined) {
-      details.push(`Finished on ${finalScore} points`)
+      details.push(`${finalScore} pts`)
     }
 
     return {
@@ -306,12 +320,14 @@ export const getMatchSummary = (session: GameSession): MatchSummary => {
     const modeLabel = getSessionModeLabel(session)
 
     if (stats !== null) {
-      if (stats.fieldsCompleted > 0) {
-        details.push(`${stats.fieldsCompleted}/${stats.totalFields} fields`)
-      }
-
       if (stats.avgDartsPerField !== null) {
         details.push(`${stats.dartsThrown} darts (${stats.avgDartsPerField.toFixed(2)} per field)`)
+      } else {
+        details.push(`${stats.dartsThrown} darts`)
+      }
+
+      if (stats.fieldsCompleted > 0) {
+        details.push(`${stats.fieldsCompleted}/${stats.totalFields} fields`)
       }
     }
 
@@ -442,10 +458,6 @@ export const getMatchSummary = (session: GameSession): MatchSummary => {
     const details: string[] = []
 
     if (stats !== null) {
-      if (stats.requiredHits !== null) {
-        details.push(`${stats.requiredHits} required`)
-      }
-
       if (stats.avgHitsPerVisit !== null) {
         details.push(`${stats.avgHitsPerVisit.toFixed(1)} hits / visit`)
       }
