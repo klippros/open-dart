@@ -2,19 +2,18 @@ import { Button } from '@chakra-ui/react'
 import { faDownload, faShareNodes } from '@fortawesome/free-solid-svg-icons'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { useRef, useState } from 'react'
-import type { RefObject } from 'react'
 import type { ShareImageMode } from './shareElementAsImage'
-import { shareElementAsImage } from './shareElementAsImage'
+import { deliverCapturedImage } from './shareElementAsImage'
 
 export interface ShareResultButtonProps {
-  shareRootRef: RefObject<HTMLElement | null>
+  getImageBlob: () => Promise<Blob>
   mode?: ShareImageMode
   fileName?: string
   w?: string | number
   flex?: string | number
 }
 
-type ShareButtonStatus = 'idle' | 'loading' | 'copied' | 'saved' | 'error'
+type ShareButtonStatus = 'idle' | 'loading' | 'copied' | 'saved' | 'ready' | 'error'
 
 const labelForStatus = (mode: ShareImageMode, status: ShareButtonStatus): string => {
   if (status === 'loading') {
@@ -29,6 +28,10 @@ const labelForStatus = (mode: ShareImageMode, status: ShareButtonStatus): string
     return 'Saved!'
   }
 
+  if (status === 'ready') {
+    return 'Tap to share'
+  }
+
   if (status === 'error') {
     return mode === 'save' ? "Couldn't save" : "Couldn't share"
   }
@@ -36,8 +39,11 @@ const labelForStatus = (mode: ShareImageMode, status: ShareButtonStatus): string
   return mode === 'save' ? 'Save Screenshot' : 'Share Screenshot'
 }
 
+const isNotAllowedError = (error: unknown): boolean =>
+  error instanceof DOMException && error.name === 'NotAllowedError'
+
 export const ShareResultButton = ({
-  shareRootRef,
+  getImageBlob,
   mode = 'share',
   fileName,
   w,
@@ -62,19 +68,12 @@ export const ShareResultButton = ({
   }
 
   const handleClick = async () => {
-    const source = shareRootRef.current
-
-    if (source === null) {
-      setStatus('error')
-      scheduleIdle(2000)
-      return
-    }
-
     clearResetTimer()
     setStatus('loading')
 
     try {
-      const outcome = await shareElementAsImage(source, { mode, fileName })
+      const blob = await getImageBlob()
+      const outcome = await deliverCapturedImage(blob, { mode, fileName })
 
       if (outcome === 'copied') {
         setStatus('copied')
@@ -89,7 +88,13 @@ export const ShareResultButton = ({
       }
 
       setStatus('idle')
-    } catch {
+    } catch (error) {
+      if (mode === 'share' && isNotAllowedError(error)) {
+        // Image is ready; next tap can open the share sheet immediately.
+        setStatus('ready')
+        return
+      }
+
       setStatus('error')
       scheduleIdle(2000)
     }
