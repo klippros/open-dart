@@ -82,7 +82,7 @@ export const useGamePage = () => {
   const confirmAbortMatch = useCallback(() => {
     clearActiveSnapshot()
     setAbortDialogOpen(false)
-    void navigate('/')
+    void navigate('/play')
   }, [navigate])
 
   const canFinish = matchHasProgress(game.controller)

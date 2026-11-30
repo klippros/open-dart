@@ -64,7 +64,7 @@ export const MatchSummaryDialog = ({
                   Play again
                 </Button>
                 <Button asChild variant="cancel" flex="1">
-                  <RouterLink to="/">Finish</RouterLink>
+                  <RouterLink to="/play">Finish</RouterLink>
                 </Button>
               </Stack>
               {showSignIn && (
