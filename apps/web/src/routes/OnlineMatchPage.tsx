@@ -150,7 +150,7 @@ export const OnlineMatchPage = () => {
                   ? MatchCommandName.CancelWaiting
                   : MatchCommandName.LeaveWaiting,
             })
-            void navigate('/')
+            void navigate('/play')
           }}
         />
       </>
@@ -165,10 +165,10 @@ export const OnlineMatchPage = () => {
           <Button
             variant="emphasis"
             onClick={() => {
-              void navigate('/')
+              void navigate('/play')
             }}
           >
-            Back home
+            Back to play
           </Button>
         </Stack>
       </ContentContainer>

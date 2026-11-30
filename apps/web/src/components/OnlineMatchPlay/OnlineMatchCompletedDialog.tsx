@@ -41,7 +41,7 @@ export const OnlineMatchCompletedDialog = ({ open, session }: OnlineMatchComplet
           </Dialog.Body>
           <Dialog.Footer>
             <Button asChild variant="emphasis" w="full">
-              <RouterLink to="/">Back home</RouterLink>
+              <RouterLink to="/play">Back to play</RouterLink>
             </Button>
           </Dialog.Footer>
         </Dialog.Content>
