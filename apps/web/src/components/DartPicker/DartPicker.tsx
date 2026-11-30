@@ -73,7 +73,7 @@ export const DartPicker = ({
     activeCenterZone,
     swipeTrailStart,
     swipeTrailFinger,
-    handleNumberClick,
+    handleNumberPointerDown,
     handleCenterPointerDown,
     handleNumberHover,
     handleCenterHover,
@@ -113,7 +113,7 @@ export const DartPicker = ({
             activeCenterZone={activeCenterZone}
             activeMultiplier={activeMultiplier}
             inputDisabled={inputDisabled}
-            onNumberClick={handleNumberClick}
+            onNumberPointerDown={handleNumberPointerDown}
             onCenterPointerDown={handleCenterPointerDown}
             onNumberHover={handleNumberHover}
             onCenterHover={handleCenterHover}

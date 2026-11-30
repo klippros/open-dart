@@ -234,7 +234,7 @@ export const getDartPickerHelpContent = (
       title: 'How to score',
       paragraphs: [
         'Keyboard: D/T for double/treble, type the segment number, then Space to confirm. B bull, Tab miss, Backspace undo, Esc clear modifier.',
-        'Tap the board to score. Center arms double/treble; corners are Bull, 25, Undo, and Miss.',
+        'Press a number on the board to score; slide to correct before releasing. Center arms double/treble. Bull, 25, and Miss are below the board.',
         'Use the Visit tab for a quick Failed or Checkout instead of entering each dart.',
       ],
       voice,
@@ -257,7 +257,7 @@ export const getDartPickerHelpContent = (
     title: 'How to score',
     paragraphs: [
       'Keyboard: D/T for double/treble, type the segment number, then Space to confirm. B bull, Tab miss, Backspace undo, Esc clear modifier.',
-      'Tap the board to score. Center arms double/treble; corners are Bull, 25, Undo, and Miss.',
+      'Press a number on the board to score; slide to correct before releasing. Center arms double/treble. Bull, 25, and Miss are below the board.',
       'Use the Visit tab to enter a visit total instead.',
     ],
   }

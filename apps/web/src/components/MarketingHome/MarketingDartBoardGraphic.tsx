@@ -163,7 +163,7 @@ export const MarketingDartBoardGraphic = () => {
               activeCenterZone={demo.activeCenterZone}
               activeMultiplier={demo.activeMultiplier}
               inputDisabled
-              onNumberClick={noop}
+              onNumberPointerDown={noop}
               onCenterPointerDown={noop}
               onNumberHover={noop}
               onCenterHover={noop}

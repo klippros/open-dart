@@ -7,6 +7,7 @@ import { DartMultiplier } from '@open-dart/game/types/dart'
 import { resolveBoardHoverTarget } from './boardHover'
 import type { CenterZone } from './dartboardLayout'
 import { resolveCenterDragRelease } from './centerDragGesture'
+import { resolveRingDragRelease } from './ringDragGesture'
 import type { SwipeTrailPoint } from './visitOutcomeSwipe/buildVisitOutcomeSwipeTrail'
 
 export interface UseDartBoardPointerOptions {
@@ -47,6 +48,7 @@ export const useDartBoardPointer = ({
   const [swipeTrailStart, setSwipeTrailStart] = useState<SwipeTrailPoint | null>(null)
   const [swipeTrailFinger, setSwipeTrailFinger] = useState<SwipeTrailPoint | null>(null)
   const centerDragRef = useRef<{ zone: CenterZone; armedBefore: ArmedMultiplier } | null>(null)
+  const ringDragRef = useRef<{ armedMultiplier: ArmedMultiplier } | null>(null)
 
   const getSvgPoint = useCallback((clientX: number, clientY: number) => {
     const svg = svgRef.current
@@ -67,11 +69,6 @@ export const useDartBoardPointer = ({
     }
   }, [])
 
-  const clearHoverState = useCallback(() => {
-    setHoveredNumber(null)
-    setHoveredCenterZone(null)
-  }, [])
-
   const clearCenterDragState = useCallback(() => {
     centerDragRef.current = null
     setHeldMultiplier(null)
@@ -82,23 +79,34 @@ export const useDartBoardPointer = ({
     setSwipeTrailFinger(null)
   }, [])
 
-  const handleNumberClick = useCallback(
-    (number: number) => {
-      if (inputDisabled) {
+  const clearRingDragState = useCallback(() => {
+    ringDragRef.current = null
+    setHoveredNumber(null)
+    setHoveredCenterZone(null)
+  }, [])
+
+  const releasePointerCapture = useCallback((event: PointerEvent<SVGSVGElement>) => {
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId)
+    }
+  }, [])
+
+  const handleNumberPointerDown = useCallback(
+    (number: number, event: PointerEvent<SVGPathElement>) => {
+      if (inputDisabled || centerDragRef.current !== null) {
         return
       }
 
-      const multiplier =
-        armedMultiplier === DartMultiplier.Single ? DartMultiplier.Single : armedMultiplier
-      recordNumber(number, multiplier)
-      setArmedMultiplier(DartMultiplier.Single)
-      clearHoverState()
+      svgRef.current?.setPointerCapture(event.pointerId)
+      ringDragRef.current = { armedMultiplier }
+      setHoveredNumber(number)
+      setHoveredCenterZone(null)
     },
-    [armedMultiplier, clearHoverState, inputDisabled, recordNumber, setArmedMultiplier],
+    [armedMultiplier, inputDisabled],
   )
 
   const handleNumberHover = useCallback((number: number | null) => {
-    if (!prefersHover()) {
+    if (!prefersHover() || ringDragRef.current !== null || centerDragRef.current !== null) {
       return
     }
 
@@ -110,7 +118,7 @@ export const useDartBoardPointer = ({
   }, [])
 
   const handleCenterHover = useCallback((zone: CenterZone | null) => {
-    if (!prefersHover()) {
+    if (!prefersHover() || ringDragRef.current !== null || centerDragRef.current !== null) {
       return
     }
 
@@ -123,7 +131,7 @@ export const useDartBoardPointer = ({
 
   const handleCenterPointerDown = useCallback(
     (zone: CenterZone, event: PointerEvent<SVGPathElement>) => {
-      if (inputDisabled) {
+      if (inputDisabled || ringDragRef.current !== null) {
         return
       }
 
@@ -146,13 +154,19 @@ export const useDartBoardPointer = ({
 
   const handlePointerMove = useCallback(
     (event: PointerEvent<SVGSVGElement>) => {
-      if (!enableInputSwiping) {
+      const point = getSvgPoint(event.clientX, event.clientY)
+
+      if (point === null) {
         return
       }
 
-      const point = getSvgPoint(event.clientX, event.clientY)
+      if (ringDragRef.current !== null) {
+        const target = resolveBoardHoverTarget(point.x, point.y)
+        setHoveredNumber(target.number)
+        return
+      }
 
-      if (point === null || centerDragRef.current === null) {
+      if (!enableInputSwiping || centerDragRef.current === null) {
         return
       }
 
@@ -166,15 +180,35 @@ export const useDartBoardPointer = ({
 
   const handlePointerUp = useCallback(
     (event: PointerEvent<SVGSVGElement>) => {
+      const ringDrag = ringDragRef.current
+
+      if (ringDrag !== null) {
+        releasePointerCapture(event)
+
+        const point = getSvgPoint(event.clientX, event.clientY)
+        const release =
+          point === null
+            ? { number: null }
+            : { number: resolveBoardHoverTarget(point.x, point.y).number }
+
+        const action = resolveRingDragRelease(release, ringDrag.armedMultiplier)
+
+        if (action.type === 'recordNumber') {
+          recordNumber(action.value, action.multiplier)
+          setArmedMultiplier(DartMultiplier.Single)
+        }
+
+        clearRingDragState()
+        return
+      }
+
       const drag = centerDragRef.current
 
       if (drag === null) {
         return
       }
 
-      if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-        event.currentTarget.releasePointerCapture(event.pointerId)
-      }
+      releasePointerCapture(event)
 
       const point = getSvgPoint(event.clientX, event.clientY)
       const release =
@@ -192,11 +226,19 @@ export const useDartBoardPointer = ({
 
       clearCenterDragState()
     },
-    [clearCenterDragState, enableInputSwiping, getSvgPoint, recordNumber, setArmedMultiplier],
+    [
+      clearCenterDragState,
+      clearRingDragState,
+      enableInputSwiping,
+      getSvgPoint,
+      recordNumber,
+      releasePointerCapture,
+      setArmedMultiplier,
+    ],
   )
 
   const handlePointerLeave = useCallback(() => {
-    if (centerDragRef.current === null) {
+    if (centerDragRef.current === null && ringDragRef.current === null) {
       setHoveredNumber(null)
       setHoveredCenterZone(null)
       setActiveCenterZone(null)
@@ -213,7 +255,7 @@ export const useDartBoardPointer = ({
     activeCenterZone,
     swipeTrailStart,
     swipeTrailFinger,
-    handleNumberClick,
+    handleNumberPointerDown,
     handleCenterPointerDown,
     handleNumberHover,
     handleCenterHover,

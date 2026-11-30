@@ -26,7 +26,7 @@ export interface DartBoardGraphicProps {
   activeCenterZone: CenterZone | null
   activeMultiplier: DartMultiplier.Double | DartMultiplier.Triple | null
   inputDisabled?: boolean
-  onNumberClick: (number: number) => void
+  onNumberPointerDown: (number: number, event: PointerEvent<SVGPathElement>) => void
   onCenterPointerDown: (zone: CenterZone, event: PointerEvent<SVGPathElement>) => void
   onNumberHover: (number: number | null) => void
   onCenterHover: (zone: CenterZone | null) => void
@@ -108,7 +108,7 @@ export const DartBoardGraphic = ({
   activeCenterZone,
   activeMultiplier,
   inputDisabled = false,
-  onNumberClick,
+  onNumberPointerDown,
   onCenterPointerDown,
   onNumberHover,
   onCenterHover,
@@ -146,8 +146,8 @@ export const DartBoardGraphic = ({
             )}
             fill={isHovered ? SEGMENT_HOVER_FILL : fill}
             style={{ cursor: inputDisabled ? 'default' : 'pointer' }}
-            onClick={() => {
-              onNumberClick(number)
+            onPointerDown={(event) => {
+              onNumberPointerDown(number, event)
             }}
             onMouseEnter={() => {
               onNumberHover(number)
