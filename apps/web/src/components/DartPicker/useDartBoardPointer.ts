@@ -5,20 +5,15 @@ import type { ArmedMultiplier } from '../../lib/dartKeyboardInput'
 import { getActiveBoardMultiplier } from '../../lib/dartKeyboardInput'
 import { DartMultiplier } from '@open-dart/game/types/dart'
 import { resolveBoardHoverTarget } from './boardHover'
-import type { CenterZone, CornerZone } from './dartboardLayout'
+import type { CenterZone } from './dartboardLayout'
 import { resolveCenterDragRelease } from './centerDragGesture'
 import type { SwipeTrailPoint } from './visitOutcomeSwipe/buildVisitOutcomeSwipeTrail'
 
 export interface UseDartBoardPointerOptions {
-  onUndo: () => void
   recordNumber: (value: number, multiplier: DartMultiplier) => void
-  recordBull: () => void
-  recordOuterBull: () => void
-  recordMiss: () => void
   armedMultiplier: ArmedMultiplier
   setArmedMultiplier: (multiplier: ArmedMultiplier) => void
   inputDisabled?: boolean
-  undoDisabled?: boolean
 }
 
 const centerZoneToMultiplier = (zone: CenterZone): DartMultiplier =>
@@ -38,21 +33,15 @@ const toActiveMultiplier = (
 }
 
 export const useDartBoardPointer = ({
-  onUndo,
   recordNumber,
-  recordBull,
-  recordOuterBull,
-  recordMiss,
   armedMultiplier,
   setArmedMultiplier,
   inputDisabled = false,
-  undoDisabled = inputDisabled,
 }: UseDartBoardPointerOptions) => {
   const { enableInputSwiping } = useSettings()
   const svgRef = useRef<SVGSVGElement>(null)
   const [heldMultiplier, setHeldMultiplier] = useState<DartMultiplier | null>(null)
   const [hoveredNumber, setHoveredNumber] = useState<number | null>(null)
-  const [hoveredCorner, setHoveredCorner] = useState<CornerZone | null>(null)
   const [hoveredCenterZone, setHoveredCenterZone] = useState<CenterZone | null>(null)
   const [activeCenterZone, setActiveCenterZone] = useState<CenterZone | null>(null)
   const [swipeTrailStart, setSwipeTrailStart] = useState<SwipeTrailPoint | null>(null)
@@ -80,7 +69,6 @@ export const useDartBoardPointer = ({
 
   const clearHoverState = useCallback(() => {
     setHoveredNumber(null)
-    setHoveredCorner(null)
     setHoveredCenterZone(null)
   }, [])
 
@@ -89,46 +77,10 @@ export const useDartBoardPointer = ({
     setHeldMultiplier(null)
     setActiveCenterZone(null)
     setHoveredNumber(null)
-    setHoveredCorner(null)
     setHoveredCenterZone(null)
     setSwipeTrailStart(null)
     setSwipeTrailFinger(null)
   }, [])
-
-  const handleCornerClick = useCallback(
-    (corner: CornerZone) => {
-      if (corner === 'undo') {
-        if (!undoDisabled) {
-          onUndo()
-        }
-        clearHoverState()
-        return
-      }
-
-      if (inputDisabled) {
-        return
-      }
-
-      switch (corner) {
-        case 'bull':
-          recordBull()
-          break
-        case 'outerBull':
-          recordOuterBull()
-          break
-        case 'miss':
-          recordMiss()
-          break
-        default: {
-          const exhaustive: never = corner
-          throw new Error(`Unknown corner zone: ${String(exhaustive)}`)
-        }
-      }
-
-      clearHoverState()
-    },
-    [clearHoverState, inputDisabled, onUndo, recordBull, recordMiss, recordOuterBull, undoDisabled],
-  )
 
   const handleNumberClick = useCallback(
     (number: number) => {
@@ -144,18 +96,6 @@ export const useDartBoardPointer = ({
     },
     [armedMultiplier, clearHoverState, inputDisabled, recordNumber, setArmedMultiplier],
   )
-
-  const handleCornerHover = useCallback((corner: CornerZone | null) => {
-    if (!prefersHover()) {
-      return
-    }
-
-    setHoveredCorner(corner)
-
-    if (corner !== null) {
-      setHoveredCenterZone(null)
-    }
-  }, [])
 
   const handleNumberHover = useCallback((number: number | null) => {
     if (!prefersHover()) {
@@ -178,7 +118,6 @@ export const useDartBoardPointer = ({
 
     if (zone !== null) {
       setHoveredNumber(null)
-      setHoveredCorner(null)
     }
   }, [])
 
@@ -193,7 +132,6 @@ export const useDartBoardPointer = ({
       setHeldMultiplier(centerZoneToMultiplier(zone))
       setActiveCenterZone(zone)
       setHoveredNumber(null)
-      setHoveredCorner(null)
 
       if (enableInputSwiping) {
         const point = getSvgPoint(event.clientX, event.clientY)
@@ -260,7 +198,6 @@ export const useDartBoardPointer = ({
   const handlePointerLeave = useCallback(() => {
     if (centerDragRef.current === null) {
       setHoveredNumber(null)
-      setHoveredCorner(null)
       setHoveredCenterZone(null)
       setActiveCenterZone(null)
     }
@@ -272,15 +209,12 @@ export const useDartBoardPointer = ({
       heldMultiplier ?? getActiveBoardMultiplier(armedMultiplier),
     ),
     hoveredNumber,
-    hoveredCorner,
     hoveredCenterZone,
     activeCenterZone,
     swipeTrailStart,
     swipeTrailFinger,
-    handleCornerClick,
     handleNumberClick,
     handleCenterPointerDown,
-    handleCornerHover,
     handleNumberHover,
     handleCenterHover,
     handlePointerMove,

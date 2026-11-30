@@ -1,14 +1,15 @@
-import { lightenHex } from '../../lib/color/lightenHex'
 import { DISPLAY_FONT_FAMILY } from '../../scoringType'
 
 export const DARTBOARD_VIEWBOX_SIZE = 400
 export const DARTBOARD_CENTER = DARTBOARD_VIEWBOX_SIZE / 2
-export const DARTBOARD_OUTER_RADIUS = 168
-export const DARTBOARD_INNER_RADIUS = 88
+/** Fills the viewBox edge-to-edge (no side gutter). */
+export const DARTBOARD_OUTER_RADIUS = DARTBOARD_CENTER
+export const DARTBOARD_CENTER_RADIUS = 70
+/** Same visual weight as the D/T seam between the two center halves. */
+export const DARTBOARD_RING_GAP = 10
+export const DARTBOARD_INNER_RADIUS = DARTBOARD_CENTER_RADIUS + DARTBOARD_RING_GAP
 export const DARTBOARD_NUMBER_LABEL_RADIUS =
   DARTBOARD_INNER_RADIUS + (DARTBOARD_OUTER_RADIUS - DARTBOARD_INNER_RADIUS) * 0.65
-export const DARTBOARD_CENTER_RADIUS = 78
-export const DARTBOARD_CORNER_INNER_RADIUS = DARTBOARD_OUTER_RADIUS + 10
 export const DARTBOARD_SEGMENT_ROTATION = -9
 export const DARTBOARD_FONT_FAMILY = DISPLAY_FONT_FAMILY
 export const DARTBOARD_TEXT_CLASS = 'dartboard-text'
@@ -24,11 +25,9 @@ export const DARTBOARD_COLORS = {
   segmentDark: '#1a1a1a',
   segmentLight: '#3a3634',
   centerRed: '#4a1f28',
-  cornerBull: '#4a1f28',
-  cornerOuterBull: '#1f3d2a',
-  cornerAction: '#2a2a2a',
   segmentText: '#f5f5f5',
-  background: '#151515',
+  /** D/T seam stroke — matches page bg so the gap reads as transparent. */
+  divider: '#000000',
 } as const
 
 const toRadians = (degrees: number): number => (degrees * Math.PI) / 180
@@ -95,78 +94,6 @@ export const describeRingSegment = (
   ].join(' ')
 }
 
-const describeMinorArc = (
-  center: number,
-  radius: number,
-  fromAngle: number,
-  toAngle: number,
-): string => {
-  const to = polarToCartesian(center, center, radius, toAngle)
-  const clockwiseSpan = (toAngle - fromAngle + 360) % 360
-  const counterClockwiseSpan = (fromAngle - toAngle + 360) % 360
-  const useClockwise = clockwiseSpan <= counterClockwiseSpan
-  const span = useClockwise ? clockwiseSpan : counterClockwiseSpan
-  const largeArc = span <= 180 ? 0 : 1
-  const sweep = useClockwise ? 1 : 0
-
-  return `A ${radius} ${radius} 0 ${largeArc} ${sweep} ${to.x} ${to.y}`
-}
-
-export const describeCornerPath = (
-  corner: CornerZone,
-  size: number = DARTBOARD_VIEWBOX_SIZE,
-  center: number = DARTBOARD_CENTER,
-  innerRadius: number = DARTBOARD_CORNER_INNER_RADIUS,
-): string => {
-  const top = polarToCartesian(center, center, innerRadius, 0)
-  const right = polarToCartesian(center, center, innerRadius, 90)
-  const bottom = polarToCartesian(center, center, innerRadius, 180)
-  const left = polarToCartesian(center, center, innerRadius, 270)
-
-  switch (corner) {
-    case 'bull':
-      return [
-        'M 0 0',
-        `L ${top.x} 0`,
-        `L ${top.x} ${top.y}`,
-        describeMinorArc(center, innerRadius, 0, 270),
-        `L 0 ${left.y}`,
-        'Z',
-      ].join(' ')
-    case 'outerBull':
-      return [
-        `M ${size} 0`,
-        `L ${top.x} 0`,
-        `L ${top.x} ${top.y}`,
-        describeMinorArc(center, innerRadius, 0, 90),
-        `L ${size} ${right.y}`,
-        'Z',
-      ].join(' ')
-    case 'undo':
-      return [
-        `M 0 ${size}`,
-        `L ${bottom.x} ${size}`,
-        `L ${bottom.x} ${bottom.y}`,
-        describeMinorArc(center, innerRadius, 180, 270),
-        `L 0 ${left.y}`,
-        'Z',
-      ].join(' ')
-    case 'miss':
-      return [
-        `M ${size} ${size}`,
-        `L ${bottom.x} ${size}`,
-        `L ${bottom.x} ${bottom.y}`,
-        describeMinorArc(center, innerRadius, 180, 90),
-        `L ${size} ${right.y}`,
-        'Z',
-      ].join(' ')
-    default: {
-      const unreachable: never = corner
-      return unreachable
-    }
-  }
-}
-
 export const getSegmentAngles = (index: number): { start: number; end: number; mid: number } => {
   const start = index * SEGMENT_ANGLE
   const end = start + SEGMENT_ANGLE
@@ -217,20 +144,4 @@ export const getCenterZoneAtPoint = (
   }
 
   return dx < 0 ? 'double' : 'triple'
-}
-
-export type CornerZone = 'bull' | 'outerBull' | 'undo' | 'miss'
-
-export const CORNER_ZONES: CornerZone[] = ['bull', 'outerBull', 'undo', 'miss']
-
-export const getCornerFill = (corner: CornerZone, isHovered: boolean): string => {
-  let base: string = DARTBOARD_COLORS.cornerAction
-
-  if (corner === 'bull') {
-    base = DARTBOARD_COLORS.cornerBull
-  } else if (corner === 'outerBull') {
-    base = DARTBOARD_COLORS.cornerOuterBull
-  }
-
-  return isHovered ? lightenHex(base) : base
 }

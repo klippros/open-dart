@@ -1,11 +1,14 @@
-import { Box, Stack } from '@chakra-ui/react'
+import { Box, Grid, Stack } from '@chakra-ui/react'
 import { useCallback, useState } from 'react'
 import { useDartKeyboard } from '../../hooks/useDartKeyboard'
 import { createDartKeyboardInputState } from '../../lib/dartKeyboardInput'
 import type { ArmedMultiplier } from '../../lib/dartKeyboardInput'
+import { scoreInputButtonHeight } from '../../layout'
+import { scoringActionTypeProps, scorePadTypeProps } from '../../scoringType'
 import { createDartThrow } from '@open-dart/game/dartScoring'
 import { DartMultiplier, DartSegmentType } from '@open-dart/game/types/dart'
 import type { DartThrow } from '@open-dart/game/types/dart'
+import { PressScaleButton } from '../PressScaleButton/PressScaleButton'
 import { DartBoardGraphic } from './DartBoardGraphic'
 import { DARTBOARD_VIEWBOX_SIZE } from './dartboardLayout'
 import { SwipeTrailGraphic } from './SwipeTrailGraphic'
@@ -66,47 +69,31 @@ export const DartPicker = ({
     svgRef,
     activeMultiplier: pointerActiveMultiplier,
     hoveredNumber: pointerHoveredNumber,
-    hoveredCorner: pointerHoveredCorner,
     hoveredCenterZone,
     activeCenterZone,
     swipeTrailStart,
     swipeTrailFinger,
-    handleCornerClick,
     handleNumberClick,
     handleCenterPointerDown,
-    handleCornerHover,
     handleNumberHover,
     handleCenterHover,
     handlePointerMove,
     handlePointerUp,
     handlePointerLeave,
   } = useDartBoardPointer({
-    onUndo,
     recordNumber,
-    recordBull,
-    recordOuterBull,
-    recordMiss,
     armedMultiplier: inputState.armedMultiplier,
     setArmedMultiplier,
     inputDisabled,
-    undoDisabled,
   })
 
   const hoveredNumber = keyboardPreview.highlightedNumber ?? pointerHoveredNumber
-  const hoveredCorner = keyboardPreview.highlightOuterBull ? 'outerBull' : pointerHoveredCorner
   const activeMultiplier = pointerActiveMultiplier
+  const highlightOuterBull = keyboardPreview.highlightOuterBull
 
   return (
     <Stack gap={3}>
-      <Box
-        w="100%"
-        borderRadius="8px"
-        overflow="hidden"
-        borderWidth="1px"
-        borderColor="whiteAlpha.200"
-        touchAction="none"
-        userSelect="none"
-      >
+      <Box w="100%" touchAction="none" userSelect="none">
         <svg
           ref={svgRef}
           viewBox={`0 0 ${DARTBOARD_VIEWBOX_SIZE} ${DARTBOARD_VIEWBOX_SIZE}`}
@@ -122,15 +109,12 @@ export const DartPicker = ({
         >
           <DartBoardGraphic
             hoveredNumber={hoveredNumber}
-            hoveredCorner={hoveredCorner}
             hoveredCenterZone={hoveredCenterZone}
             activeCenterZone={activeCenterZone}
             activeMultiplier={activeMultiplier}
             inputDisabled={inputDisabled}
-            onCornerClick={handleCornerClick}
             onNumberClick={handleNumberClick}
             onCenterPointerDown={handleCenterPointerDown}
-            onCornerHover={handleCornerHover}
             onNumberHover={handleNumberHover}
             onCenterHover={handleCenterHover}
           />
@@ -139,6 +123,50 @@ export const DartPicker = ({
           )}
         </svg>
       </Box>
+
+      <Grid templateColumns="repeat(3, 1fr)" gap={2}>
+        <PressScaleButton
+          variant="cta"
+          h={scoreInputButtonHeight}
+          {...scorePadTypeProps}
+          disabled={inputDisabled}
+          onClick={recordBull}
+          aria-label="Bull"
+        >
+          Bull
+        </PressScaleButton>
+        <PressScaleButton
+          variant="cta"
+          h={scoreInputButtonHeight}
+          {...scorePadTypeProps}
+          disabled={inputDisabled}
+          onClick={recordOuterBull}
+          aria-label="25"
+          borderColor={highlightOuterBull ? 'green.300' : undefined}
+          bg={highlightOuterBull ? 'whiteAlpha.200' : undefined}
+        >
+          25
+        </PressScaleButton>
+        <PressScaleButton
+          variant="cta"
+          h={scoreInputButtonHeight}
+          {...scorePadTypeProps}
+          disabled={inputDisabled}
+          onClick={recordMiss}
+          aria-label="Miss"
+        >
+          Miss
+        </PressScaleButton>
+      </Grid>
+
+      <PressScaleButton
+        variant="cta"
+        {...scoringActionTypeProps}
+        disabled={undoDisabled}
+        onClick={onUndo}
+      >
+        Undo last dart
+      </PressScaleButton>
     </Stack>
   )
 }

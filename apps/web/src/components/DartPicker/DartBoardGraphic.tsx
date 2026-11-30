@@ -1,9 +1,8 @@
 import type { PointerEvent } from 'react'
 import { lightenHex } from '../../lib/color/lightenHex'
 import { DartMultiplier } from '@open-dart/game/types/dart'
-import { getCenterDividerLine, getCornerDividerLines, DARTBOARD_DIVIDER } from './dartboardBorders'
+import { getCenterDividerLine, DARTBOARD_DIVIDER } from './dartboardBorders'
 import {
-  CORNER_ZONES,
   DARTBOARD_CENTER,
   DARTBOARD_CENTER_RADIUS,
   DARTBOARD_COLORS,
@@ -14,36 +13,23 @@ import {
   DARTBOARD_OUTER_RADIUS,
   DARTBOARD_SEGMENT_ROTATION,
   DARTBOARD_TEXT_CLASS,
-  DARTBOARD_VIEWBOX_SIZE,
-  describeCornerPath,
   describeRingSegment,
-  getCornerFill,
   getSegmentAngles,
   polarToCartesian,
   toBoardWorldPoint,
 } from './dartboardLayout'
-import type { CenterZone, CornerZone } from './dartboardLayout'
+import type { CenterZone } from './dartboardLayout'
 
 export interface DartBoardGraphicProps {
   hoveredNumber: number | null
-  hoveredCorner: CornerZone | null
   hoveredCenterZone: CenterZone | null
   activeCenterZone: CenterZone | null
   activeMultiplier: DartMultiplier.Double | DartMultiplier.Triple | null
   inputDisabled?: boolean
-  onCornerClick: (corner: CornerZone) => void
   onNumberClick: (number: number) => void
   onCenterPointerDown: (zone: CenterZone, event: PointerEvent<SVGPathElement>) => void
-  onCornerHover: (corner: CornerZone | null) => void
   onNumberHover: (number: number | null) => void
   onCenterHover: (zone: CenterZone | null) => void
-}
-
-const CORNER_LABELS: Record<CornerZone, { text: string; x: number; y: number }> = {
-  bull: { text: 'BULL', x: 52, y: 40 },
-  outerBull: { text: '25', x: 348, y: 40 },
-  undo: { text: 'UNDO', x: 52, y: 360 },
-  miss: { text: 'MISS', x: 348, y: 360 },
 }
 
 const describeCenterHalf = (sweep: 0 | 1): string =>
@@ -118,15 +104,12 @@ const BoardDividerLine = ({
 
 export const DartBoardGraphic = ({
   hoveredNumber,
-  hoveredCorner,
   hoveredCenterZone,
   activeCenterZone,
   activeMultiplier,
   inputDisabled = false,
-  onCornerClick,
   onNumberClick,
   onCenterPointerDown,
-  onCornerHover,
   onNumberHover,
   onCenterHover,
 }: DartBoardGraphicProps) => (
@@ -142,43 +125,12 @@ export const DartBoardGraphic = ({
       </style>
     </defs>
 
-    <rect
-      width={DARTBOARD_VIEWBOX_SIZE}
-      height={DARTBOARD_VIEWBOX_SIZE}
-      fill={DARTBOARD_COLORS.background}
-    />
-
-    {CORNER_ZONES.map((corner) => {
-      const path = describeCornerPath(corner)
-
-      return (
-        <g key={corner}>
-          <path d={path} fill={getCornerFill(corner, hoveredCorner === corner)} />
-          <path
-            d={path}
-            fill="transparent"
-            aria-hidden="true"
-            style={{ cursor: 'pointer' }}
-            onClick={() => {
-              onCornerClick(corner)
-            }}
-            onMouseEnter={() => {
-              onCornerHover(corner)
-            }}
-            onMouseLeave={() => {
-              onCornerHover(null)
-            }}
-          />
-        </g>
-      )
-    })}
-
     <g
       transform={`rotate(${DARTBOARD_SEGMENT_ROTATION}, ${DARTBOARD_CENTER}, ${DARTBOARD_CENTER})`}
     >
       {DARTBOARD_NUMBERS.map((number, index) => {
         const { start, end } = getSegmentAngles(index)
-        const isHovered = hoveredCorner === null && hoveredNumber === number
+        const isHovered = hoveredNumber === number
         const fill = index % 2 === 0 ? DARTBOARD_COLORS.segmentDark : DARTBOARD_COLORS.segmentLight
 
         return (
@@ -208,10 +160,6 @@ export const DartBoardGraphic = ({
       })}
     </g>
 
-    {getCornerDividerLines().map((line) => (
-      <BoardDividerLine key={line.id} line={line} />
-    ))}
-
     {DARTBOARD_NUMBERS.map((number, index) => {
       const { mid } = getSegmentAngles(index)
       const localPosition = polarToCartesian(
@@ -223,7 +171,7 @@ export const DartBoardGraphic = ({
       const labelPosition = toBoardWorldPoint(localPosition.x, localPosition.y)
 
       return (
-        <BoardLabel key={`label-${number}`} x={labelPosition.x} y={labelPosition.y} fontSize={20}>
+        <BoardLabel key={`label-${number}`} x={labelPosition.x} y={labelPosition.y} fontSize={22}>
           {number}
         </BoardLabel>
       )
@@ -273,26 +221,11 @@ export const DartBoardGraphic = ({
       }}
     />
 
-    <BoardLabel x={DARTBOARD_CENTER - 40} y={DARTBOARD_CENTER} fontSize={16}>
+    <BoardLabel x={DARTBOARD_CENTER - 32} y={DARTBOARD_CENTER} fontSize={16}>
       D
     </BoardLabel>
-    <BoardLabel x={DARTBOARD_CENTER + 40} y={DARTBOARD_CENTER} fontSize={16}>
+    <BoardLabel x={DARTBOARD_CENTER + 32} y={DARTBOARD_CENTER} fontSize={16}>
       T
     </BoardLabel>
-
-    {CORNER_ZONES.map((corner) => {
-      const label = CORNER_LABELS[corner]
-
-      return (
-        <BoardLabel
-          key={corner}
-          x={label.x}
-          y={label.y}
-          fontSize={corner === 'outerBull' ? 22 : 16}
-        >
-          {label.text}
-        </BoardLabel>
-      )
-    })}
   </>
 )
