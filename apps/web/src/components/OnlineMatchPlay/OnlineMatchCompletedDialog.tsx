@@ -1,8 +1,12 @@
-import { Button, Dialog } from '@chakra-ui/react'
+import { Box, Button, Dialog, Stack } from '@chakra-ui/react'
+import { useRef } from 'react'
 import type { GameSession } from '@open-dart/game/types/gameSession'
 import { Link as RouterLink } from 'react-router-dom'
+import { useAuth } from '../../hooks/authContext'
 import { getMatchSummaryHeader } from '../../lib/history/sessionSummary'
 import { darkDialogContentProps } from '../darkDialogContentProps'
+import { ShareResultButton } from '../ShareResultImage/ShareResultButton'
+import { resolveSharePlayerNameFromSession } from '../ShareResultImage/resolveSharePlayerName'
 import { MatchSummaryBody } from '../SessionSummary/MatchSummaryBody'
 import { MatchSummaryTitle } from '../SessionSummary/MatchSummaryTitle'
 
@@ -12,11 +16,15 @@ export interface OnlineMatchCompletedDialogProps {
 }
 
 export const OnlineMatchCompletedDialog = ({ open, session }: OnlineMatchCompletedDialogProps) => {
+  const { profile } = useAuth()
+  const shareRootRef = useRef<HTMLDivElement>(null)
+
   if (!open) {
     return null
   }
 
   const header = getMatchSummaryHeader(session)
+  const playerName = resolveSharePlayerNameFromSession(session, profile?.displayName)
 
   return (
     <Dialog.Root open placement="center" closeOnInteractOutside={false} closeOnEscape={false}>
@@ -31,18 +39,23 @@ export const OnlineMatchCompletedDialog = ({ open, session }: OnlineMatchComplet
           w="full"
           maxW={{ base: 'calc(100vw - 2rem)', sm: '28rem', md: '36rem' }}
         >
-          <Dialog.Header>
-            <Dialog.Title color="white" w="full">
-              <MatchSummaryTitle header={header} />
-            </Dialog.Title>
-          </Dialog.Header>
-          <Dialog.Body>
-            <MatchSummaryBody session={session} />
-          </Dialog.Body>
+          <Box ref={shareRootRef} data-share-root="">
+            <Dialog.Header>
+              <Dialog.Title color="white" w="full">
+                <MatchSummaryTitle header={header} />
+              </Dialog.Title>
+            </Dialog.Header>
+            <Dialog.Body>
+              <MatchSummaryBody session={session} />
+            </Dialog.Body>
+          </Box>
           <Dialog.Footer>
-            <Button asChild variant="emphasis" w="full">
-              <RouterLink to="/play">Back to play</RouterLink>
-            </Button>
+            <Stack gap={3} w="full">
+              <ShareResultButton shareRootRef={shareRootRef} playerName={playerName} w="full" />
+              <Button asChild variant="emphasis" w="full">
+                <RouterLink to="/play">Back to play</RouterLink>
+              </Button>
+            </Stack>
           </Dialog.Footer>
         </Dialog.Content>
       </Dialog.Positioner>
