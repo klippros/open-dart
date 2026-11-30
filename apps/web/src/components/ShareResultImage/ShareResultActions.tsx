@@ -2,7 +2,7 @@ import { Stack } from '@chakra-ui/react'
 import { useEffect, useRef } from 'react'
 import type { RefObject } from 'react'
 import { ShareResultButton } from './ShareResultButton'
-import { captureElementAsPngBlob } from './shareElementAsImage'
+import { captureElementAsPngBlob, supportsDistinctShareAction } from './shareElementAsImage'
 
 export interface ShareResultActionsProps {
   shareRootRef: RefObject<HTMLElement | null>
@@ -39,6 +39,8 @@ const startCapture = (
 /** Share (OS sheet / clipboard) plus Save (download) for desktop share sheets without Save. */
 export const ShareResultActions = ({ shareRootRef, fileName }: ShareResultActionsProps) => {
   const preparedRef = useRef<Promise<Blob> | null>(null)
+  // Firefox Android can share text/URLs but not files, so Share would only download.
+  const showShare = supportsDistinctShareAction()
 
   const getImageBlob = (): Promise<Blob> => startCapture(shareRootRef, preparedRef)
 
@@ -62,7 +64,9 @@ export const ShareResultActions = ({ shareRootRef, fileName }: ShareResultAction
 
   return (
     <Stack direction={{ base: 'column', sm: 'row' }} gap={3} w="full">
-      <ShareResultButton getImageBlob={getImageBlob} mode="share" fileName={fileName} flex="1" />
+      {showShare && (
+        <ShareResultButton getImageBlob={getImageBlob} mode="share" fileName={fileName} flex="1" />
+      )}
       <ShareResultButton getImageBlob={getImageBlob} mode="save" fileName={fileName} flex="1" />
     </Stack>
   )
