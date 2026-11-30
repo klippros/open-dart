@@ -73,6 +73,7 @@ export const DartPicker = ({
     activeCenterZone,
     swipeTrailStart,
     swipeTrailFinger,
+    ringZoom,
     handleNumberPointerDown,
     handleCenterPointerDown,
     handleNumberHover,
@@ -90,38 +91,50 @@ export const DartPicker = ({
   const hoveredNumber = keyboardPreview.highlightedNumber ?? pointerHoveredNumber
   const activeMultiplier = pointerActiveMultiplier
   const highlightOuterBull = keyboardPreview.highlightOuterBull
+  const prefersReducedMotion =
+    typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const ringZoomOriginX = (ringZoom.originX / DARTBOARD_VIEWBOX_SIZE) * 100
+  const ringZoomOriginY = (ringZoom.originY / DARTBOARD_VIEWBOX_SIZE) * 100
 
   return (
     <Stack gap={3}>
-      <Box w="100%" touchAction="none" userSelect="none">
-        <svg
-          ref={svgRef}
-          viewBox={`0 0 ${DARTBOARD_VIEWBOX_SIZE} ${DARTBOARD_VIEWBOX_SIZE}`}
-          width="100%"
-          display="block"
-          cursor="pointer"
-          onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerUp}
-          onPointerLeave={handlePointerLeave}
-          onPointerCancel={handlePointerUp}
-          opacity={inputDisabled ? 0.85 : 1}
-          aria-label="Dartboard picker"
+      <Box w="100%" overflow="hidden" touchAction="none" userSelect="none">
+        <Box
+          style={{
+            transform: `scale(${ringZoom.scale})`,
+            transformOrigin: `${ringZoomOriginX}% ${ringZoomOriginY}%`,
+            transition: prefersReducedMotion ? 'none' : 'transform 150ms ease-out',
+          }}
         >
-          <DartBoardGraphic
-            hoveredNumber={hoveredNumber}
-            hoveredCenterZone={hoveredCenterZone}
-            activeCenterZone={activeCenterZone}
-            activeMultiplier={activeMultiplier}
-            inputDisabled={inputDisabled}
-            onNumberPointerDown={handleNumberPointerDown}
-            onCenterPointerDown={handleCenterPointerDown}
-            onNumberHover={handleNumberHover}
-            onCenterHover={handleCenterHover}
-          />
-          {swipeTrailStart === null ? null : (
-            <SwipeTrailGraphic nodes={[swipeTrailStart]} finger={swipeTrailFinger} />
-          )}
-        </svg>
+          <svg
+            ref={svgRef}
+            viewBox={`0 0 ${DARTBOARD_VIEWBOX_SIZE} ${DARTBOARD_VIEWBOX_SIZE}`}
+            width="100%"
+            display="block"
+            cursor="pointer"
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerUp}
+            onPointerLeave={handlePointerLeave}
+            onPointerCancel={handlePointerUp}
+            opacity={inputDisabled ? 0.85 : 1}
+            aria-label="Dartboard picker"
+          >
+            <DartBoardGraphic
+              hoveredNumber={hoveredNumber}
+              hoveredCenterZone={hoveredCenterZone}
+              activeCenterZone={activeCenterZone}
+              activeMultiplier={activeMultiplier}
+              inputDisabled={inputDisabled}
+              onNumberPointerDown={handleNumberPointerDown}
+              onCenterPointerDown={handleCenterPointerDown}
+              onNumberHover={handleNumberHover}
+              onCenterHover={handleCenterHover}
+            />
+            {swipeTrailStart === null ? null : (
+              <SwipeTrailGraphic nodes={[swipeTrailStart]} finger={swipeTrailFinger} />
+            )}
+          </svg>
+        </Box>
       </Box>
 
       <Grid templateColumns="repeat(3, 1fr)" gap={2}>

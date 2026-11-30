@@ -5,6 +5,7 @@ import type { ArmedMultiplier } from '../../lib/dartKeyboardInput'
 import { getActiveBoardMultiplier } from '../../lib/dartKeyboardInput'
 import { DartMultiplier } from '@open-dart/game/types/dart'
 import { resolveBoardHoverTarget } from './boardHover'
+import { DARTBOARD_CENTER } from './dartboardLayout'
 import type { CenterZone } from './dartboardLayout'
 import { resolveCenterDragRelease } from './centerDragGesture'
 import { resolveRingDragRelease } from './ringDragGesture'
@@ -15,6 +16,21 @@ export interface UseDartBoardPointerOptions {
   armedMultiplier: ArmedMultiplier
   setArmedMultiplier: (multiplier: ArmedMultiplier) => void
   inputDisabled?: boolean
+}
+
+export interface RingZoomState {
+  scale: number
+  originX: number
+  originY: number
+}
+
+/** Scale applied to the board while a ring aim gesture is held. */
+export const RING_AIM_ZOOM_SCALE = 1.35
+
+const IDLE_RING_ZOOM: RingZoomState = {
+  scale: 1,
+  originX: DARTBOARD_CENTER,
+  originY: DARTBOARD_CENTER,
 }
 
 const centerZoneToMultiplier = (zone: CenterZone): DartMultiplier =>
@@ -47,6 +63,7 @@ export const useDartBoardPointer = ({
   const [activeCenterZone, setActiveCenterZone] = useState<CenterZone | null>(null)
   const [swipeTrailStart, setSwipeTrailStart] = useState<SwipeTrailPoint | null>(null)
   const [swipeTrailFinger, setSwipeTrailFinger] = useState<SwipeTrailPoint | null>(null)
+  const [ringZoom, setRingZoom] = useState<RingZoomState>(IDLE_RING_ZOOM)
   const centerDragRef = useRef<{ zone: CenterZone; armedBefore: ArmedMultiplier } | null>(null)
   const ringDragRef = useRef<{ armedMultiplier: ArmedMultiplier } | null>(null)
 
@@ -83,6 +100,7 @@ export const useDartBoardPointer = ({
     ringDragRef.current = null
     setHoveredNumber(null)
     setHoveredCenterZone(null)
+    setRingZoom((current) => ({ ...current, scale: 1 }))
   }, [])
 
   const releasePointerCapture = useCallback((event: PointerEvent<SVGSVGElement>) => {
@@ -97,12 +115,21 @@ export const useDartBoardPointer = ({
         return
       }
 
+      const point = getSvgPoint(event.clientX, event.clientY)
       svgRef.current?.setPointerCapture(event.pointerId)
       ringDragRef.current = { armedMultiplier }
       setHoveredNumber(number)
       setHoveredCenterZone(null)
+
+      if (point !== null) {
+        setRingZoom({
+          scale: RING_AIM_ZOOM_SCALE,
+          originX: point.x,
+          originY: point.y,
+        })
+      }
     },
-    [armedMultiplier, inputDisabled],
+    [armedMultiplier, getSvgPoint, inputDisabled],
   )
 
   const handleNumberHover = useCallback((number: number | null) => {
@@ -255,6 +282,7 @@ export const useDartBoardPointer = ({
     activeCenterZone,
     swipeTrailStart,
     swipeTrailFinger,
+    ringZoom,
     handleNumberPointerDown,
     handleCenterPointerDown,
     handleNumberHover,
