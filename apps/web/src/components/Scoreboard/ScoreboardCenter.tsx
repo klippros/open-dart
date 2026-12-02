@@ -1,6 +1,5 @@
 import { useMemo } from 'react'
 import { Stack, useBreakpointValue } from '@chakra-ui/react'
-import { sumDartPoints } from '@open-dart/game/dartScoring'
 import { getAroundTheClockLiveStats } from '@open-dart/analytics/aroundTheClockStats'
 import { getBigNumbersLiveStats } from '@open-dart/analytics/bigNumbersVisitStats'
 import type { DoubleCheckoutStats } from '@open-dart/analytics/doubleCheckoutStats'
@@ -54,7 +53,6 @@ import {
   buildBigNumbersScoreMetrics,
   buildVisitScoreMetric,
 } from './scoreMetrics'
-import { VisitDartSlots } from './VisitDartSlots'
 import { HunterBoardPanel } from '../HunterBoard/HunterBoardPanel'
 
 export interface ScoreboardCenterProps {
@@ -116,7 +114,6 @@ export const ScoreboardCenter = ({
     true
   const checkoutRules = toCheckoutSuggestionRules(mode, config)
   const showVisitDartSlots =
-    !hideVisitDartSlots &&
     mode !== GameModeId.AroundTheClock &&
     mode !== GameModeId.ClaimTheBoard &&
     mode !== GameModeId.Bob27 &&
@@ -125,8 +122,6 @@ export const ScoreboardCenter = ({
     mode !== GameModeId.Hunter &&
     mode !== GameModeId.BullRun &&
     mode !== GameModeId.JdcChallenge
-  const scoreBeforeVisit =
-    activePlayer === undefined ? 0 : activePlayer.primaryScore + sumDartPoints(pendingDarts)
   const legStartingPlayerIndex =
     players.length === 2
       ? getLegStartingPlayerIndex(
@@ -329,14 +324,9 @@ export const ScoreboardCenter = ({
           config={config}
           pendingDarts={pendingDarts}
           waitingPlayerId={waitingPlayerId}
-        />
-      )}
-
-      {activePlayer !== undefined && showVisitDartSlots && (
-        <VisitDartSlots
-          scoreBeforeVisit={scoreBeforeVisit}
-          pendingDarts={pendingDarts}
-          config={checkoutRules}
+          showVisitDartSlots={showVisitDartSlots}
+          hideVisitDartSlots={hideVisitDartSlots}
+          checkoutRules={checkoutRules}
         />
       )}
     </Stack>

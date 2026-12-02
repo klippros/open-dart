@@ -2,6 +2,8 @@ import { Box, Flex, Grid, Heading, Stack } from '@chakra-ui/react'
 import type { ScoreboardPlayerEntry } from '@open-dart/game/game/GameEngine'
 import type { ChallengeLegStatus } from '@open-dart/game/types/match'
 import type { DoubleCheckoutStats } from '@open-dart/analytics/doubleCheckoutStats'
+import { sumDartPoints } from '@open-dart/game/dartScoring'
+import type { CheckoutRules } from '@open-dart/game/types/checkout'
 import type { DartThrow } from '@open-dart/game/types/dart'
 import type { GameConfig, GameModeId } from '@open-dart/game/types/gameMode'
 import type { Visit } from '@open-dart/game/types/visit'
@@ -11,9 +13,11 @@ import { ChallengeLegDots } from './ChallengeLegDots'
 import { CompactVisitHistoryRow } from './CompactVisitHistoryRow'
 import { LegWinDots } from './LegWinDots'
 import { OneTwentyOneLives } from './OneTwentyOneLives'
+import { resolvePlayerVisitDarts } from './resolvePlayerVisitDarts'
 import { ScoreMetricRow } from './ScoreMetricRow'
 import type { ChallengeScoreDetails, ScoreMetric } from './scoreMetrics'
 import { buildAverageScoreMetrics, scoreMetricsFromSecondaryLabel } from './scoreMetrics'
+import { VisitDartSlots } from './VisitDartSlots'
 
 export type PlayerScorePanelAlign = 'left' | 'right' | 'solo'
 
@@ -48,6 +52,9 @@ export interface PlayerScorePanelProps {
   config?: GameConfig
   pendingDarts?: DartThrow[]
   waitingPlayerId?: string | null
+  showVisitDartSlots?: boolean
+  hideVisitDartSlots?: boolean
+  checkoutRules?: CheckoutRules | null
 }
 
 const resolveScoreMetrics = ({
@@ -230,6 +237,9 @@ export const PlayerScorePanel = ({
   config,
   pendingDarts = [],
   waitingPlayerId = null,
+  showVisitDartSlots = false,
+  hideVisitDartSlots = false,
+  checkoutRules = null,
 }: PlayerScorePanelProps) => {
   const scoreMetrics = resolveScoreMetrics({
     player,
@@ -239,6 +249,19 @@ export const PlayerScorePanel = ({
     challengeScoreDetails,
     matchCheckout,
   })
+  const visitDarts = showVisitDartSlots
+    ? resolvePlayerVisitDarts({
+        isActive: player.isActive,
+        pendingDarts,
+        visits,
+        playerId: player.playerId,
+        currentLeg,
+        hideVisitDartSlots,
+      })
+    : { showSlots: false, darts: [], suggestCheckout: false }
+  const scoreBeforeVisit = player.isActive
+    ? player.primaryScore + sumDartPoints(pendingDarts)
+    : player.primaryScore
 
   return (
     <Box
@@ -283,6 +306,15 @@ export const PlayerScorePanel = ({
             showWaitingVisit={waitingPlayerId === player.playerId}
           />
         )}
+        {visitDarts.showSlots && (
+          <VisitDartSlots
+            pendingDarts={visitDarts.darts}
+            config={visitDarts.suggestCheckout ? checkoutRules : null}
+            scoreBeforeVisit={scoreBeforeVisit}
+            compact
+            suggestCheckout={visitDarts.suggestCheckout}
+          />
+        )}
         {scoreMetrics !== undefined && scoreMetrics.length > 0 && (
           <ScoreMetricRow metrics={scoreMetrics} variant={isSolo ? 'centered' : 'table'} />
         )}
@@ -308,6 +340,9 @@ export interface PlayerScorePanelsProps {
   config?: GameConfig
   pendingDarts?: DartThrow[]
   waitingPlayerId?: string | null
+  showVisitDartSlots?: boolean
+  hideVisitDartSlots?: boolean
+  checkoutRules?: CheckoutRules | null
 }
 
 export const PlayerScorePanels = ({
@@ -326,6 +361,9 @@ export const PlayerScorePanels = ({
   config,
   pendingDarts = [],
   waitingPlayerId = null,
+  showVisitDartSlots = false,
+  hideVisitDartSlots = false,
+  checkoutRules = null,
 }: PlayerScorePanelsProps) => {
   const isSolo = players.length === 1
   const showLegDots =
@@ -357,6 +395,9 @@ export const PlayerScorePanels = ({
             config={config}
             pendingDarts={pendingDarts}
             waitingPlayerId={waitingPlayerId}
+            showVisitDartSlots={showVisitDartSlots}
+            hideVisitDartSlots={hideVisitDartSlots}
+            checkoutRules={checkoutRules}
           />
         )
       })}

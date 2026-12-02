@@ -58,12 +58,13 @@ const TONE_STYLES: Record<
 
 const getVariantStyles = (variant: VisitDartSlotCardVariant) => VARIANT_STYLES[variant]
 
-export type VisitDartSlotCardSize = 'default' | 'comfortable' | 'comfortableHalf'
+export type VisitDartSlotCardSize = 'default' | 'comfortable' | 'comfortableHalf' | 'compact'
 
 const SIZE_STYLES: Record<VisitDartSlotCardSize, { py: number; minH?: string }> = {
   default: { py: 4 },
   comfortable: { py: 14, minH: '13rem' },
   comfortableHalf: { py: 7, minH: '6.5rem' },
+  compact: { py: 2 },
 }
 
 export interface VisitDartSlotCardProps {
