@@ -2,9 +2,13 @@ import { Box, Flex, Grid, Heading, Stack } from '@chakra-ui/react'
 import type { ScoreboardPlayerEntry } from '@open-dart/game/game/GameEngine'
 import type { ChallengeLegStatus } from '@open-dart/game/types/match'
 import type { DoubleCheckoutStats } from '@open-dart/analytics/doubleCheckoutStats'
+import type { DartThrow } from '@open-dart/game/types/dart'
+import type { GameConfig, GameModeId } from '@open-dart/game/types/gameMode'
+import type { Visit } from '@open-dart/game/types/visit'
 import { LegStarterIcon } from '../LegStarterIcon/LegStarterIcon'
 import { TruncatedName } from '../TruncatedName/TruncatedName'
 import { ChallengeLegDots } from './ChallengeLegDots'
+import { CompactVisitHistoryRow } from './CompactVisitHistoryRow'
 import { LegWinDots } from './LegWinDots'
 import { OneTwentyOneLives } from './OneTwentyOneLives'
 import { ScoreMetricRow } from './ScoreMetricRow'
@@ -38,6 +42,12 @@ export interface PlayerScorePanelProps {
   challengeScoreDetails?: ChallengeScoreDetails
   isLegStarter?: boolean
   matchCheckout?: DoubleCheckoutStats
+  showCompactVisitHistory?: boolean
+  mode?: GameModeId
+  visits?: Visit[]
+  config?: GameConfig
+  pendingDarts?: DartThrow[]
+  waitingPlayerId?: string | null
 }
 
 const resolveScoreMetrics = ({
@@ -214,6 +224,12 @@ export const PlayerScorePanel = ({
   challengeScoreDetails,
   isLegStarter = false,
   matchCheckout,
+  showCompactVisitHistory = false,
+  mode,
+  visits = [],
+  config,
+  pendingDarts = [],
+  waitingPlayerId = null,
 }: PlayerScorePanelProps) => {
   const scoreMetrics = resolveScoreMetrics({
     player,
@@ -254,6 +270,19 @@ export const PlayerScorePanel = ({
         >
           {player.primaryDisplay ?? player.primaryScore}
         </Heading>
+        {showCompactVisitHistory && mode !== undefined && (
+          <CompactVisitHistoryRow
+            mode={mode}
+            visits={visits}
+            playerId={player.playerId}
+            currentLeg={currentLeg}
+            config={config}
+            pendingDarts={player.isActive ? pendingDarts : []}
+            aroundTheClockTargetIndex={player.aroundTheClockTargetIndex}
+            includePending={player.isActive}
+            showWaitingVisit={waitingPlayerId === player.playerId}
+          />
+        )}
         {scoreMetrics !== undefined && scoreMetrics.length > 0 && (
           <ScoreMetricRow metrics={scoreMetrics} variant={isSolo ? 'centered' : 'table'} />
         )}
@@ -273,6 +302,12 @@ export interface PlayerScorePanelsProps {
   challengeScoreDetails?: ChallengeScoreDetails
   legStartingPlayerIndex?: number
   matchCheckoutByPlayer?: Record<string, DoubleCheckoutStats>
+  showCompactVisitHistory?: boolean
+  mode?: GameModeId
+  visits?: Visit[]
+  config?: GameConfig
+  pendingDarts?: DartThrow[]
+  waitingPlayerId?: string | null
 }
 
 export const PlayerScorePanels = ({
@@ -285,6 +320,12 @@ export const PlayerScorePanels = ({
   challengeScoreDetails,
   legStartingPlayerIndex,
   matchCheckoutByPlayer,
+  showCompactVisitHistory = false,
+  mode,
+  visits = [],
+  config,
+  pendingDarts = [],
+  waitingPlayerId = null,
 }: PlayerScorePanelsProps) => {
   const isSolo = players.length === 1
   const showLegDots =
@@ -310,6 +351,12 @@ export const PlayerScorePanels = ({
             challengeScoreDetails={challengeScoreDetails}
             isLegStarter={!isSolo && legStartingPlayerIndex === index}
             matchCheckout={matchCheckoutByPlayer?.[player.playerId]}
+            showCompactVisitHistory={showCompactVisitHistory}
+            mode={mode}
+            visits={visits}
+            config={config}
+            pendingDarts={pendingDarts}
+            waitingPlayerId={waitingPlayerId}
           />
         )
       })}

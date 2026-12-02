@@ -15,7 +15,6 @@ import { ContentContainer } from '../ContentContainer'
 import { GameModeDartPicker } from '../DartPicker/GameModeDartPicker'
 import { GameBoardLayout } from '../GameBoardLayout'
 import { InputFlash } from '../InputFlash/InputFlash'
-import { MobileVisitHistory } from '../Scoreboard/MobileVisitHistory'
 import { Scoreboard } from '../Scoreboard/Scoreboard'
 import { buildInputFlashFromTransition } from '../../lib/inputFlash/buildInputFlashLabel'
 import { toInputFlashSnapshot } from '../../lib/inputFlash/toInputFlashSnapshot'
@@ -995,6 +994,7 @@ export const OnlineMatchPlayBoard = ({
         visitEntryMode === VisitInputMode.VisitScore &&
         scoreboardController.pendingDarts.length === 0
       }
+      waitingPlayerId={waitingPlayerId}
     />
   )
 
@@ -1087,32 +1087,15 @@ export const OnlineMatchPlayBoard = ({
     ) : null
 
   if (isMobile) {
-    const showMobileVisitHistory = showsVisitHistory(boardController.session.mode)
-
     return (
       <Flex direction="column" h="100%" minH={0} w="full" maxW={mainContentMaxWidth} mx="auto">
         {dialogs}
         <InputFlash flash={inputFlash} />
-        <Box flexShrink={0} px={6} pt={3} pb={showMobileVisitHistory ? 3 : 4}>
+        <Box flexShrink={0} px={6} pt={3} pb={3}>
           {statusBanners}
           {scoreboard}
         </Box>
-        {showMobileVisitHistory ? (
-          <Box flex="1" minH={0} overflowY="auto" className="hide-scrollbar" px={6}>
-            <Box py={4}>
-              <MobileVisitHistory
-                players={boardController.session.players}
-                visits={scoreboardController.session.visits}
-                mode={boardController.session.mode}
-                config={boardController.session.config}
-                currentLeg={boardController.session.matchProgress?.currentLeg}
-                waitingPlayerId={waitingPlayerId}
-              />
-            </Box>
-          </Box>
-        ) : (
-          <Box flex="1" minH={0} />
-        )}
+        <Box flex="1" minH={0} />
         <Box flexShrink={0} px={6} pt={4} pb={4}>
           {picker}
         </Box>
