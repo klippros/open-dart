@@ -280,7 +280,6 @@ export const ScoreboardCenter = ({
           challengeLegStatuses={challengeLegStatuses}
           challengeScoreDetails={challengeScoreDetails}
           legStartingPlayerIndex={legStartingPlayerIndex}
-          checkoutRules={checkoutRules}
         />
       )}
 

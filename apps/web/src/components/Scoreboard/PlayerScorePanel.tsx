@@ -1,7 +1,5 @@
-import { Box, Flex, Grid, Heading, Stack, Text } from '@chakra-ui/react'
-import { getCheckoutPathLabel } from '@open-dart/game/checkout/checkoutSuggestions'
+import { Box, Flex, Grid, Heading, Stack } from '@chakra-ui/react'
 import type { ScoreboardPlayerEntry } from '@open-dart/game/game/GameEngine'
-import type { CheckoutRules } from '@open-dart/game/types/checkout'
 import type { ChallengeLegStatus } from '@open-dart/game/types/match'
 import type { DoubleCheckoutStats } from '@open-dart/analytics/doubleCheckoutStats'
 import { LegStarterIcon } from '../LegStarterIcon/LegStarterIcon'
@@ -39,7 +37,6 @@ export interface PlayerScorePanelProps {
   challengeLegStatuses?: ChallengeLegStatus[]
   challengeScoreDetails?: ChallengeScoreDetails
   isLegStarter?: boolean
-  checkoutRules?: CheckoutRules | null
   matchCheckout?: DoubleCheckoutStats
 }
 
@@ -216,11 +213,8 @@ export const PlayerScorePanel = ({
   challengeLegStatuses,
   challengeScoreDetails,
   isLegStarter = false,
-  checkoutRules = null,
   matchCheckout,
 }: PlayerScorePanelProps) => {
-  const checkoutPathLabel =
-    checkoutRules === null ? null : getCheckoutPathLabel(player.primaryScore, checkoutRules)
   const scoreMetrics = resolveScoreMetrics({
     player,
     legAverage,
@@ -261,19 +255,7 @@ export const PlayerScorePanel = ({
           {player.primaryDisplay ?? player.primaryScore}
         </Heading>
         {scoreMetrics !== undefined && scoreMetrics.length > 0 && (
-          <ScoreMetricRow metrics={scoreMetrics} />
-        )}
-        {checkoutPathLabel !== null && (
-          <Text
-            color="whiteAlpha.800"
-            fontFamily="Archivo Black, sans-serif"
-            fontSize="lg"
-            lineHeight="1"
-            textAlign="center"
-            aria-label={`Checkout ${checkoutPathLabel}`}
-          >
-            {checkoutPathLabel}
-          </Text>
+          <ScoreMetricRow metrics={scoreMetrics} variant={isSolo ? 'centered' : 'table'} />
         )}
       </Stack>
     </Box>
@@ -290,7 +272,6 @@ export interface PlayerScorePanelsProps {
   challengeLegStatuses?: ChallengeLegStatus[]
   challengeScoreDetails?: ChallengeScoreDetails
   legStartingPlayerIndex?: number
-  checkoutRules?: CheckoutRules | null
   matchCheckoutByPlayer?: Record<string, DoubleCheckoutStats>
 }
 
@@ -303,7 +284,6 @@ export const PlayerScorePanels = ({
   challengeLegStatuses,
   challengeScoreDetails,
   legStartingPlayerIndex,
-  checkoutRules = null,
   matchCheckoutByPlayer,
 }: PlayerScorePanelsProps) => {
   const isSolo = players.length === 1
@@ -329,7 +309,6 @@ export const PlayerScorePanels = ({
             challengeLegStatuses={challengeLegStatuses}
             challengeScoreDetails={challengeScoreDetails}
             isLegStarter={!isSolo && legStartingPlayerIndex === index}
-            checkoutRules={checkoutRules}
             matchCheckout={matchCheckoutByPlayer?.[player.playerId]}
           />
         )
