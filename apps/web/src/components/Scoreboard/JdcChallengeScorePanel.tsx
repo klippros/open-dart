@@ -91,6 +91,17 @@ export const JdcChallengeScorePanel = ({
           </Text>
         </Flex>
 
+        <CompactVisitHistoryRow
+          mode={GameModeId.JdcChallenge}
+          visits={visits}
+          playerId={playerId}
+          currentLeg={currentLeg}
+          config={config}
+          pendingDarts={pendingDarts}
+          includePending
+          showWaitingVisit={waitingPlayerId === playerId}
+        />
+
         <Flex h="10px" borderRadius="full" overflow="hidden" gap="1px" bg="blackAlpha.400">
           {JDC_CHALLENGE_GRADE_BANDS.map((band, index) => {
             const filled = index < currentRank ? 1 : index === currentRank ? currentFill : 0
@@ -141,17 +152,6 @@ export const JdcChallengeScorePanel = ({
               </Flex>
             ))}
         </Flex>
-
-        <CompactVisitHistoryRow
-          mode={GameModeId.JdcChallenge}
-          visits={visits}
-          playerId={playerId}
-          currentLeg={currentLeg}
-          config={config}
-          pendingDarts={pendingDarts}
-          includePending
-          showWaitingVisit={waitingPlayerId === playerId}
-        />
       </Stack>
     </Box>
   )

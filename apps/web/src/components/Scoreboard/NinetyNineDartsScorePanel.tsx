@@ -36,6 +36,17 @@ export const NinetyNineDartsScorePanel = ({
     bg={isActive ? 'whiteAlpha.100' : 'whiteAlpha.50'}
   >
     <Stack gap={4}>
+      <CompactVisitHistoryRow
+        mode={GameModeId.NinetyNineDarts}
+        visits={visits}
+        playerId={playerId}
+        currentLeg={currentLeg}
+        config={config}
+        pendingDarts={pendingDarts}
+        includePending
+        showWaitingVisit={waitingPlayerId === playerId}
+      />
+
       <Flex align="stretch" justify="space-between" gap={2} w="full">
         {metrics.map((metric) => (
           <Flex
@@ -61,17 +72,6 @@ export const NinetyNineDartsScorePanel = ({
           </Flex>
         ))}
       </Flex>
-
-      <CompactVisitHistoryRow
-        mode={GameModeId.NinetyNineDarts}
-        visits={visits}
-        playerId={playerId}
-        currentLeg={currentLeg}
-        config={config}
-        pendingDarts={pendingDarts}
-        includePending
-        showWaitingVisit={waitingPlayerId === playerId}
-      />
     </Stack>
   </Box>
 )

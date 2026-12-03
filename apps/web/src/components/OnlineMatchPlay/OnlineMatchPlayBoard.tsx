@@ -1,4 +1,4 @@
-import { Box, Flex, Stack, Text, useBreakpointValue } from '@chakra-ui/react'
+import { Box, Flex, Stack, Text } from '@chakra-ui/react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { AppGameController } from '@open-dart/game/game/createSession'
 import { resolveHumanPlayerName } from '@open-dart/game/game/playerFactory'
@@ -23,7 +23,6 @@ import {
   resolveVisitEntryMode,
   shouldHideVisitDartSlots,
 } from '../../lib/game/resolveVisitEntryMode'
-import { gameMobileChromeBreakpoint, mainContentMaxWidth } from '../../layout'
 import {
   dartsToPublicPayload,
   resolvePendingFinishPlayerId,
@@ -96,8 +95,6 @@ export const OnlineMatchPlayBoard = ({
   const { singleDartScoring } = useSettings()
   const setGameChrome = useSetGameChrome()
   const { flash: inputFlash, showFlash } = useInputFlash()
-  const isMobile =
-    useBreakpointValue({ base: true, [gameMobileChromeBreakpoint]: false }, { ssr: false }) ?? true
   const [pendingDarts, setPendingDarts] = useState<DartThrow[]>([])
   const [visitEntryModeOverride, setVisitEntryModeOverride] = useState<VisitInputMode | null>(null)
   const [correctingVisitIndex, setCorrectingVisitIndex] = useState<number | null>(null)
@@ -1084,46 +1081,30 @@ export const OnlineMatchPlayBoard = ({
       </Stack>
     ) : null
 
-  if (isMobile) {
-    return (
-      <Flex direction="column" h="100%" minH={0} w="full" maxW={mainContentMaxWidth} mx="auto">
-        {dialogs}
-        <InputFlash flash={inputFlash} />
-        <Box flexShrink={0} px={6} pt={3} pb={3}>
+  return (
+    <GameBoardLayout>
+      {dialogs}
+      <InputFlash flash={inputFlash} />
+      <Flex
+        direction="column"
+        h="100%"
+        minH={0}
+        flex="1"
+        px={6}
+        pt={3}
+        pb={4}
+        gap={3}
+        overflowY="auto"
+        className="hide-scrollbar"
+      >
+        <Box flexShrink={0}>
           {statusBanners}
           {scoreboard}
         </Box>
-        <Box flex="1" minH={0} />
-        <Box flexShrink={0} px={6} pt={4} pb={4}>
+        <Box flex="1" minH={0} display="flex" flexDirection="column">
           {picker}
         </Box>
       </Flex>
-    )
-  }
-
-  return (
-    <ContentContainer
-      h="100%"
-      minH={0}
-      display="flex"
-      flexDirection="column"
-      flex="1"
-      overflowY="auto"
-      className="hide-scrollbar"
-    >
-      {dialogs}
-      <InputFlash flash={inputFlash} />
-      <Flex direction="column" h="100%" minH={0} flex="1" pt={{ base: 3, md: 4 }} pb={10}>
-        <GameBoardLayout>
-          <Flex direction="column" justify="space-between" gap={8} flex="1" minH="100%">
-            <Box>
-              {statusBanners}
-              {scoreboard}
-            </Box>
-            {picker}
-          </Flex>
-        </GameBoardLayout>
-      </Flex>
-    </ContentContainer>
+    </GameBoardLayout>
   )
 }

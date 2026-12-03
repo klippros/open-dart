@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Grid, Input, Stack } from '@chakra-ui/react'
-import { scoreInputButtonHeight } from '../../../layout'
+import { scoreInputButtonHeight, undoButtonHeight } from '../../../layout'
 import { scorePadTypeProps, scoringActionTypeProps } from '../../../scoringType'
 import { PressScaleButton } from '../../PressScaleButton/PressScaleButton'
 import {
@@ -134,8 +134,9 @@ export const VisitScorePicker = ({
   }
 
   return (
-    <Stack gap={3}>
+    <Stack gap={3} h="100%" minH={0} w="full">
       <Input
+        flexShrink={0}
         value={value}
         placeholder="Visit score"
         textAlign="center"
@@ -150,12 +151,19 @@ export const VisitScorePicker = ({
         userSelect="none"
       />
 
-      <Grid templateColumns="repeat(3, 1fr)" gap={2}>
+      <Grid
+        flex="1"
+        minH={0}
+        templateColumns="repeat(3, 1fr)"
+        templateRows="repeat(4, minmax(0, 1fr))"
+        gap={2}
+      >
         {PAD_KEYS.map((key) => (
           <PressScaleButton
             key={key}
             variant="cta"
-            h={scoreInputButtonHeight}
+            h="100%"
+            minH={0}
             {...scorePadTypeProps}
             disabled={key === 'enter' ? !canSubmit : inputDisabled}
             onClick={() => {
@@ -169,7 +177,9 @@ export const VisitScorePicker = ({
       </Grid>
 
       <PressScaleButton
+        flexShrink={0}
         variant="cta"
+        h={undoButtonHeight}
         {...scoringActionTypeProps}
         disabled={undoDisabled}
         onClick={onUndo}

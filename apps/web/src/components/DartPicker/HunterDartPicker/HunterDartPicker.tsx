@@ -2,6 +2,7 @@ import { Box, Grid, Stack } from '@chakra-ui/react'
 import { useCallback } from 'react'
 import { VisitDartSlotCard } from '../../Scoreboard/VisitDartSlotCard'
 import { PressScaleButton } from '../../PressScaleButton/PressScaleButton'
+import { undoButtonHeight } from '../../../layout'
 import { scoringActionTypeProps } from '../../../scoringType'
 import { useUiSounds } from '../../../hooks/useUiSounds'
 import {
@@ -38,10 +39,11 @@ const parseOutcome = (value: string): HunterOutcome | null => (isSwipeOutcome(va
 const toneForOutcome = (outcome: HunterOutcome): 'red' | 'green' =>
   outcome === HunterOutcome.Miss ? 'red' : 'green'
 
-const getOutcomeSlotSize = (outcome: HunterOutcome): 'comfortable' | 'comfortableHalf' =>
-  outcome === HunterOutcome.Double || outcome === HunterOutcome.Triple
-    ? 'comfortableHalf'
-    : 'comfortable'
+const getOutcomeSlotSize = (outcome: HunterOutcome): 'fluid' | 'fluidHalf' =>
+  outcome === HunterOutcome.Double || outcome === HunterOutcome.Triple ? 'fluidHalf' : 'fluid'
+
+const outcomeFlex = (outcome: HunterOutcome): string =>
+  outcome === HunterOutcome.Double || outcome === HunterOutcome.Triple ? '0.5 1 0' : '1 1 0'
 
 export const HunterDartPicker = ({
   committedFieldNumber,
@@ -99,11 +101,14 @@ export const HunterDartPicker = ({
   })
 
   return (
-    <Stack gap={3}>
-      <Box position="relative">
+    <Stack gap={3} h="100%" minH={0} w="full">
+      <Box position="relative" flex="1" minH={0} w="full">
         <Grid
           ref={gridRef}
-          templateColumns={`repeat(${HUNTER_MAX_DARTS_PER_VISIT}, 1fr)`}
+          h="100%"
+          minH={0}
+          w="full"
+          templateColumns={`repeat(${HUNTER_MAX_DARTS_PER_VISIT}, minmax(0, 1fr))`}
           gap={3}
           touchAction={gridTouchAction}
           {...gridPointerProps}
@@ -124,7 +129,7 @@ export const HunterDartPicker = ({
 
             if (selectedOutcome !== null) {
               return (
-                <Stack key={slotIndex} gap={2}>
+                <Stack key={slotIndex} gap={2} h="100%" minH={0}>
                   {displayOutcomes.map((outcome) => {
                     const isSelected = outcome === selectedOutcome
 
@@ -134,6 +139,8 @@ export const HunterDartPicker = ({
                         data-swipe-column={isThrown ? undefined : slotIndex}
                         data-swipe-outcome={isThrown ? undefined : outcome}
                         gap={0}
+                        flex={outcomeFlex(outcome)}
+                        minH={0}
                       >
                         <VisitDartSlotCard
                           label={isSelected ? HUNTER_OUTCOME_LABELS[outcome] : null}
@@ -150,7 +157,7 @@ export const HunterDartPicker = ({
             }
 
             return (
-              <Stack key={slotIndex} gap={2}>
+              <Stack key={slotIndex} gap={2} h="100%" minH={0}>
                 {displayOutcomes.map((outcome) => {
                   const showActiveChrome = tapTarget || isAvailableColumn
 
@@ -160,6 +167,8 @@ export const HunterDartPicker = ({
                       data-swipe-column={slotIndex}
                       data-swipe-outcome={outcome}
                       gap={0}
+                      flex={outcomeFlex(outcome)}
+                      minH={0}
                     >
                       <VisitDartSlotCard
                         label={HUNTER_OUTCOME_LABELS[outcome]}
@@ -188,7 +197,9 @@ export const HunterDartPicker = ({
       </Box>
 
       <PressScaleButton
+        flexShrink={0}
         variant="cta"
+        h={undoButtonHeight}
         {...scoringActionTypeProps}
         disabled={undoDisabled}
         onClick={onUndo}

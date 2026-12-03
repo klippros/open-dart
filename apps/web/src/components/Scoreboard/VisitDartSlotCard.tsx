@@ -58,13 +58,25 @@ const TONE_STYLES: Record<
 
 const getVariantStyles = (variant: VisitDartSlotCardVariant) => VARIANT_STYLES[variant]
 
-export type VisitDartSlotCardSize = 'default' | 'comfortable' | 'comfortableHalf' | 'compact'
+export type VisitDartSlotCardSize =
+  | 'default'
+  | 'comfortable'
+  | 'comfortableHalf'
+  | 'compact'
+  | 'fluid'
+  | 'fluidHalf'
 
-const SIZE_STYLES: Record<VisitDartSlotCardSize, { py: number; minH?: string }> = {
+const SIZE_STYLES: Record<
+  VisitDartSlotCardSize,
+  { py: number; minH?: string; h?: string; flex?: string }
+> = {
   default: { py: 4 },
   comfortable: { py: 14, minH: '13rem' },
   comfortableHalf: { py: 7, minH: '6.5rem' },
   compact: { py: 2 },
+  /** Fills leftover picker height (in-game outcome grids). */
+  fluid: { py: 2, h: '100%', flex: '1 1 0' },
+  fluidHalf: { py: 1, h: '100%', flex: '0.5 1 0' },
 }
 
 export interface VisitDartSlotCardProps {
@@ -118,7 +130,9 @@ export const VisitDartSlotCard = ({
     opacity: styles.opacity,
     textAlign: 'center' as const,
     w: 'full',
-    h: 'auto',
+    h: sizeStyles.h ?? 'auto',
+    flex: sizeStyles.flex,
+    minW: 0,
     display: 'flex' as const,
     flexDirection: 'column' as const,
     alignItems: 'center' as const,
