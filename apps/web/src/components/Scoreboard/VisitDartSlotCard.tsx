@@ -59,12 +59,7 @@ const TONE_STYLES: Record<
 const getVariantStyles = (variant: VisitDartSlotCardVariant) => VARIANT_STYLES[variant]
 
 export type VisitDartSlotCardSize =
-  | 'default'
-  | 'comfortable'
-  | 'comfortableHalf'
-  | 'compact'
-  | 'fluid'
-  | 'fluidHalf'
+  'default' | 'comfortable' | 'comfortableHalf' | 'compact' | 'fluid' | 'fluidHalf'
 
 const SIZE_STYLES: Record<
   VisitDartSlotCardSize,
