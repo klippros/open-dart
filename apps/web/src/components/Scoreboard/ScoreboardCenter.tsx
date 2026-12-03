@@ -41,6 +41,7 @@ import type { MatchProgress } from '@open-dart/game/types/match'
 import type { DartThrow } from '@open-dart/game/types/dart'
 import type { GameConfig, GameModeId as GameModeIdType } from '@open-dart/game/types/gameMode'
 import type { Visit } from '@open-dart/game/types/visit'
+import type { SyncTurnTimer } from '../../lib/matchServer/syncTurnTimer'
 import { JdcChallengeScorePanel } from './JdcChallengeScorePanel'
 import { NinetyNineDartsScorePanel } from './NinetyNineDartsScorePanel'
 import type { ScoreboardDisplayPlayer } from './PlayerScorePanel'
@@ -65,6 +66,7 @@ export interface ScoreboardCenterProps {
   matchProgress?: MatchProgress
   hideVisitDartSlots?: boolean
   waitingPlayerId?: string | null
+  turnTimer?: SyncTurnTimer | null
 }
 
 const buildChallengeScoreDetails = (
@@ -106,6 +108,7 @@ export const ScoreboardCenter = ({
   matchProgress,
   hideVisitDartSlots = false,
   waitingPlayerId = null,
+  turnTimer = null,
 }: ScoreboardCenterProps) => {
   const checkoutRules = toCheckoutSuggestionRules(mode, config)
   const showVisitDartSlots =
@@ -304,6 +307,7 @@ export const ScoreboardCenter = ({
           showVisitDartSlots={showVisitDartSlots}
           hideVisitDartSlots={hideVisitDartSlots}
           checkoutRules={checkoutRules}
+          turnTimer={turnTimer}
         />
       )}
     </Stack>

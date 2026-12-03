@@ -145,3 +145,33 @@ body,
     transform: translateX(calc(var(--marquee-phase) * -50%));
   }
 }
+
+@keyframes turn-timer-outline {
+  0% {
+    stroke-dashoffset: 0;
+    stroke: var(--chakra-colors-orange-300);
+    opacity: 1;
+  }
+  75% {
+    stroke: var(--chakra-colors-orange-300);
+    opacity: 1;
+  }
+  90% {
+    stroke: var(--chakra-colors-red-400);
+    opacity: 1;
+  }
+  99% {
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: -1000;
+    stroke: var(--chakra-colors-red-400);
+    opacity: 0;
+  }
+}
+
+.turn-timer-outline-stroke {
+  animation-name: turn-timer-outline;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}

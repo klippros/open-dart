@@ -8,6 +8,7 @@ import { GameModeId } from '@open-dart/game/types/gameMode'
 import type { GameConfig } from '@open-dart/game/types/gameMode'
 import type { GameSession } from '@open-dart/game/types/gameSession'
 import { getLiveMatchDoubleCheckoutByPlayer } from '../../lib/analytics/matchPlayerStats'
+import type { SyncTurnTimer } from '../../lib/matchServer/syncTurnTimer'
 import { ScoreboardCenter } from './ScoreboardCenter'
 import { getLegAndMatchAverages } from './scoreboardStats'
 
@@ -21,6 +22,7 @@ export interface ScoreboardProps {
   matchProgress?: GameSession['matchProgress']
   hideVisitDartSlots?: boolean
   waitingPlayerId?: string | null
+  turnTimer?: SyncTurnTimer | null
 }
 
 export const Scoreboard = ({
@@ -33,6 +35,7 @@ export const Scoreboard = ({
   matchProgress,
   hideVisitDartSlots = false,
   waitingPlayerId = null,
+  turnTimer = null,
 }: ScoreboardProps) => {
   const legAndMatchAverages = useMemo(
     () =>
@@ -68,6 +71,7 @@ export const Scoreboard = ({
       matchProgress={matchProgress}
       hideVisitDartSlots={hideVisitDartSlots}
       waitingPlayerId={waitingPlayerId}
+      turnTimer={turnTimer}
     />
   )
 }
