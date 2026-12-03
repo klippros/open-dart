@@ -4,10 +4,7 @@ import type { AppGameController } from '@open-dart/game/game/createSession'
 import { resolveHumanPlayerName } from '@open-dart/game/game/playerFactory'
 import type { DartThrow } from '@open-dart/game/types/dart'
 import { isClaimTheBoardConfig } from '@open-dart/game/game/gameConfigGuards'
-import {
-  showsVisitHistory,
-  supportsVisitScoreInput,
-} from '@open-dart/game/game/gameModeDefinitions'
+import { supportsVisitScoreInput } from '@open-dart/game/game/gameModeDefinitions'
 import { GameModeId } from '@open-dart/game/types/gameMode'
 import type { Visit } from '@open-dart/game/types/visit'
 import { VisitInputMode } from '@open-dart/game/types/visit'
@@ -22,8 +19,11 @@ import {
   getDartPickerHelpContent,
   getGameModePickerTargets,
 } from '../../lib/game/getGameModePickerTargets'
-import { resolveVisitEntryMode } from '../../lib/game/resolveVisitEntryMode'
-import { mainContentMaxWidth, visitHistorySidebarBreakpoint } from '../../layout'
+import {
+  resolveVisitEntryMode,
+  shouldHideVisitDartSlots,
+} from '../../lib/game/resolveVisitEntryMode'
+import { gameMobileChromeBreakpoint, mainContentMaxWidth } from '../../layout'
 import {
   dartsToPublicPayload,
   resolvePendingFinishPlayerId,
@@ -96,11 +96,8 @@ export const OnlineMatchPlayBoard = ({
   const { singleDartScoring } = useSettings()
   const setGameChrome = useSetGameChrome()
   const { flash: inputFlash, showFlash } = useInputFlash()
-  // Match the side-history breakpoint so stacked history covers every width
-  // where the sidebar columns are hidden (no md–lg dead zone).
   const isMobile =
-    useBreakpointValue({ base: true, [visitHistorySidebarBreakpoint]: false }, { ssr: false }) ??
-    true
+    useBreakpointValue({ base: true, [gameMobileChromeBreakpoint]: false }, { ssr: false }) ?? true
   const [pendingDarts, setPendingDarts] = useState<DartThrow[]>([])
   const [visitEntryModeOverride, setVisitEntryModeOverride] = useState<VisitInputMode | null>(null)
   const [correctingVisitIndex, setCorrectingVisitIndex] = useState<number | null>(null)
@@ -981,6 +978,10 @@ export const OnlineMatchPlayBoard = ({
     return null
   })()
 
+  const activeCheckoutTarget = controller.scoreboard.players.find(
+    (player) => player.isActive,
+  )?.primaryScore
+
   const scoreboard = (
     <Scoreboard
       mode={scoreboardController.session.mode}
@@ -990,17 +991,14 @@ export const OnlineMatchPlayBoard = ({
       players={scoreboardController.session.players}
       config={scoreboardController.session.config}
       matchProgress={scoreboardController.session.matchProgress}
-      hideVisitDartSlots={
-        visitEntryMode === VisitInputMode.VisitScore &&
-        scoreboardController.pendingDarts.length === 0
-      }
+      hideVisitDartSlots={shouldHideVisitDartSlots(
+        visitEntryMode,
+        scoreboardController.pendingDarts.length,
+        activeCheckoutTarget,
+      )}
       waitingPlayerId={waitingPlayerId}
     />
   )
-
-  const activeCheckoutTarget = controller.scoreboard.players.find(
-    (player) => player.isActive,
-  )?.primaryScore
 
   const picker = (
     <GameModeDartPicker
@@ -1116,15 +1114,7 @@ export const OnlineMatchPlayBoard = ({
       {dialogs}
       <InputFlash flash={inputFlash} />
       <Flex direction="column" h="100%" minH={0} flex="1" pt={{ base: 3, md: 4 }} pb={10}>
-        <GameBoardLayout
-          players={boardController.session.players}
-          visits={scoreboardController.session.visits}
-          mode={boardController.session.mode}
-          config={boardController.session.config}
-          currentLeg={boardController.session.matchProgress?.currentLeg}
-          showVisitHistory={showsVisitHistory(boardController.session.mode)}
-          waitingPlayerId={waitingPlayerId}
-        >
+        <GameBoardLayout>
           <Flex direction="column" justify="space-between" gap={8} flex="1" minH="100%">
             <Box>
               {statusBanners}

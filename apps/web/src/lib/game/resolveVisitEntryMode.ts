@@ -23,3 +23,16 @@ export const resolveVisitEntryMode = (
 
   return remaining <= CHECKOUT_RANGE_MAX ? VisitInputMode.PerDart : VisitInputMode.VisitScore
 }
+
+/**
+ * Hide empty active dart slots in visit-score entry — except in the finishing
+ * range, where those slots carry the checkout path.
+ */
+export const shouldHideVisitDartSlots = (
+  visitEntryMode: VisitInputMode,
+  pendingDartCount: number,
+  remaining: number | undefined,
+): boolean =>
+  visitEntryMode === VisitInputMode.VisitScore &&
+  pendingDartCount === 0 &&
+  (remaining === undefined || remaining > CHECKOUT_RANGE_MAX)

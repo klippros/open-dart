@@ -46,7 +46,6 @@ export interface PlayerScorePanelProps {
   challengeScoreDetails?: ChallengeScoreDetails
   isLegStarter?: boolean
   matchCheckout?: DoubleCheckoutStats
-  showCompactVisitHistory?: boolean
   mode?: GameModeId
   visits?: Visit[]
   config?: GameConfig
@@ -55,6 +54,10 @@ export interface PlayerScorePanelProps {
   showVisitDartSlots?: boolean
   hideVisitDartSlots?: boolean
   checkoutRules?: CheckoutRules | null
+  /** Keep visit-history row height aligned with the sibling panel. */
+  reserveVisitHistorySpace?: boolean
+  /** When a sibling shows dart slots, show them here too (no invisible placeholder). */
+  reserveVisitDartSlotsSpace?: boolean
 }
 
 const resolveScoreMetrics = ({
@@ -231,7 +234,6 @@ export const PlayerScorePanel = ({
   challengeScoreDetails,
   isLegStarter = false,
   matchCheckout,
-  showCompactVisitHistory = false,
   mode,
   visits = [],
   config,
@@ -240,6 +242,8 @@ export const PlayerScorePanel = ({
   showVisitDartSlots = false,
   hideVisitDartSlots = false,
   checkoutRules = null,
+  reserveVisitHistorySpace = false,
+  reserveVisitDartSlotsSpace = false,
 }: PlayerScorePanelProps) => {
   const scoreMetrics = resolveScoreMetrics({
     player,
@@ -262,6 +266,12 @@ export const PlayerScorePanel = ({
   const scoreBeforeVisit = player.isActive
     ? player.primaryScore + sumDartPoints(pendingDarts)
     : player.primaryScore
+  const showDartSlotsRow = visitDarts.showSlots || reserveVisitDartSlotsSpace
+  // Sibling forced the row open: keep any retained darts, otherwise show this
+  // player's checkout path so both panels have real slot content.
+  const suggestCheckout =
+    visitDarts.suggestCheckout ||
+    (reserveVisitDartSlotsSpace && !visitDarts.showSlots && checkoutRules !== null)
 
   return (
     <Box
@@ -273,9 +283,10 @@ export const PlayerScorePanel = ({
       bg={player.isActive ? 'whiteAlpha.100' : 'whiteAlpha.50'}
       minW={0}
       w="full"
+      h="full"
       gridColumn={isSolo ? '1 / -1' : undefined}
     >
-      <Stack gap={3}>
+      <Stack gap={6} h="full">
         <PlayerScorePanelHeader
           player={player}
           panelAlign={panelAlign}
@@ -285,7 +296,7 @@ export const PlayerScorePanel = ({
           isLegStarter={isLegStarter}
         />
         <Heading
-          size="5xl"
+          size="7xl"
           color="white"
           fontFamily="Archivo Black, sans-serif"
           lineHeight="1"
@@ -293,7 +304,7 @@ export const PlayerScorePanel = ({
         >
           {player.primaryDisplay ?? player.primaryScore}
         </Heading>
-        {showCompactVisitHistory && mode !== undefined && (
+        {mode !== undefined && (
           <CompactVisitHistoryRow
             mode={mode}
             visits={visits}
@@ -304,19 +315,22 @@ export const PlayerScorePanel = ({
             aroundTheClockTargetIndex={player.aroundTheClockTargetIndex}
             includePending={player.isActive}
             showWaitingVisit={waitingPlayerId === player.playerId}
+            reserveSpace={reserveVisitHistorySpace}
           />
         )}
-        {visitDarts.showSlots && (
+        {showDartSlotsRow && (
           <VisitDartSlots
             pendingDarts={visitDarts.darts}
-            config={visitDarts.suggestCheckout ? checkoutRules : null}
+            config={suggestCheckout ? checkoutRules : null}
             scoreBeforeVisit={scoreBeforeVisit}
             compact
-            suggestCheckout={visitDarts.suggestCheckout}
+            suggestCheckout={suggestCheckout}
           />
         )}
         {scoreMetrics !== undefined && scoreMetrics.length > 0 && (
-          <ScoreMetricRow metrics={scoreMetrics} variant={isSolo ? 'centered' : 'table'} />
+          <Box mt="auto">
+            <ScoreMetricRow metrics={scoreMetrics} variant={isSolo ? 'centered' : 'table'} />
+          </Box>
         )}
       </Stack>
     </Box>
@@ -334,7 +348,6 @@ export interface PlayerScorePanelsProps {
   challengeScoreDetails?: ChallengeScoreDetails
   legStartingPlayerIndex?: number
   matchCheckoutByPlayer?: Record<string, DoubleCheckoutStats>
-  showCompactVisitHistory?: boolean
   mode?: GameModeId
   visits?: Visit[]
   config?: GameConfig
@@ -355,7 +368,6 @@ export const PlayerScorePanels = ({
   challengeScoreDetails,
   legStartingPlayerIndex,
   matchCheckoutByPlayer,
-  showCompactVisitHistory = false,
   mode,
   visits = [],
   config,
@@ -368,9 +380,28 @@ export const PlayerScorePanels = ({
   const isSolo = players.length === 1
   const showLegDots =
     legsToWin !== undefined && legWins !== undefined && challengeLegStatuses === undefined
+  const reserveVisitHistorySpace = !isSolo && mode !== undefined
+  const reserveVisitDartSlotsSpace =
+    !isSolo &&
+    showVisitDartSlots &&
+    players.some(
+      (player) =>
+        resolvePlayerVisitDarts({
+          isActive: player.isActive,
+          pendingDarts,
+          visits,
+          playerId: player.playerId,
+          currentLeg,
+          hideVisitDartSlots,
+        }).showSlots,
+    )
 
   return (
-    <Grid templateColumns={isSolo ? 'minmax(0, 1fr)' : 'repeat(2, minmax(0, 1fr))'} gap={3}>
+    <Grid
+      templateColumns={isSolo ? 'minmax(0, 1fr)' : 'repeat(2, minmax(0, 1fr))'}
+      gap={3}
+      alignItems="stretch"
+    >
       {players.map((player, index) => {
         const averages = legAndMatchAverages[player.playerId] ?? { leg: null, match: null }
 
@@ -389,7 +420,6 @@ export const PlayerScorePanels = ({
             challengeScoreDetails={challengeScoreDetails}
             isLegStarter={!isSolo && legStartingPlayerIndex === index}
             matchCheckout={matchCheckoutByPlayer?.[player.playerId]}
-            showCompactVisitHistory={showCompactVisitHistory}
             mode={mode}
             visits={visits}
             config={config}
@@ -398,6 +428,8 @@ export const PlayerScorePanels = ({
             showVisitDartSlots={showVisitDartSlots}
             hideVisitDartSlots={hideVisitDartSlots}
             checkoutRules={checkoutRules}
+            reserveVisitHistorySpace={reserveVisitHistorySpace}
+            reserveVisitDartSlotsSpace={reserveVisitDartSlotsSpace}
           />
         )
       })}

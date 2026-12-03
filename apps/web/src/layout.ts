@@ -4,10 +4,10 @@ export const mainContentMaxWidth = '1200px' as const
 export const gameMainMaxWidth = '720px' as const
 
 /**
- * Side visit-history columns appear at this breakpoint.
- * Below it, use the stacked history under the scoreboard instead.
+ * Below this breakpoint the game page uses the compact mobile chrome
+ * (scoreboard + picker stacked). Visit history always lives in the score cards.
  */
-export const visitHistorySidebarBreakpoint = 'lg' as const
+export const gameMobileChromeBreakpoint = 'lg' as const
 
 /** Shared size for toolbar icon buttons and matching controls. */
 export const toolbarControlSize = '44px' as const

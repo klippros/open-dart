@@ -184,12 +184,3 @@ export const getVisitHistoryEntryDisplay = (
     tone: 'default',
   }
 }
-
-const HEADLINE_COLORS: Record<VisitHistoryTone, string> = {
-  default: 'white',
-  success: 'white',
-  failed: 'red.300',
-}
-
-export const getVisitHistoryHeadlineColor = (tone: VisitHistoryTone): string =>
-  HEADLINE_COLORS[tone]

@@ -1,5 +1,6 @@
 import { getAroundTheClockCompletedTargets } from '@open-dart/analytics/aroundTheClockTargetHits'
 import { getAroundTheClockConfig } from '@open-dart/game/aroundTheClock/aroundTheClockConfig'
+import { formatDart } from '@open-dart/game/formatDart'
 import { getVisitsForLeg } from '@open-dart/game/game/matchLegs'
 import { isAroundTheClockConfig } from '@open-dart/game/game/gameConfigGuards'
 import { isOneTwentyOneRoundFailedVisit } from '@open-dart/game/oneTwentyOne/oneTwentyOneVisitMetadata'
@@ -16,6 +17,7 @@ import type { GameConfig, GameModeId } from '@open-dart/game/types/gameMode'
 import { GameModeId as Mode } from '@open-dart/game/types/gameMode'
 import type { Visit } from '@open-dart/game/types/visit'
 import { getCountingVisits } from '@open-dart/game/types/visit'
+import { getVisitHistoryEntryDisplay, showsVisitDartBreakdown } from './visitHistoryDisplay'
 
 export enum CompactVisitCardTone {
   White = 'white',
@@ -24,12 +26,47 @@ export enum CompactVisitCardTone {
   Gold = 'gold',
 }
 
+/** Full visit-history content shown when the compact card is pressed. */
+export interface CompactVisitCardDetail {
+  headline: string
+  sublabel?: string
+  detail?: string
+  dartLine?: string
+  showStar?: boolean
+}
+
 export interface CompactVisitCard {
   id: string
   smallPrint: string
   body: string
   tone: CompactVisitCardTone
+  detail: CompactVisitCardDetail
 }
+
+const detailFromVisit = (visit: Visit, mode: GameModeId): CompactVisitCardDetail => {
+  const display = getVisitHistoryEntryDisplay(visit, mode)
+  const dartLine =
+    showsVisitDartBreakdown(mode) && visit.darts.length > 0
+      ? visit.darts.map((dart) => formatDart(dart)).join(' · ')
+      : undefined
+
+  return {
+    headline: display.headline,
+    ...(display.sublabel === undefined ? {} : { sublabel: display.sublabel }),
+    ...(display.detail === undefined ? {} : { detail: display.detail }),
+    ...(dartLine === undefined ? {} : { dartLine }),
+    ...(display.showStar === true ? { showStar: true } : {}),
+  }
+}
+
+const withVisitDetail = (
+  card: Omit<CompactVisitCard, 'detail'>,
+  visit: Visit,
+  mode: GameModeId,
+): CompactVisitCard => ({
+  ...card,
+  detail: detailFromVisit(visit, mode),
+})
 
 export interface GetCompactVisitHistoryCardsArgs {
   mode: GameModeId
@@ -73,6 +110,7 @@ const playerLegVisits = (
 const cardFromX01Like = (
   visit: Visit,
   ordinal: number,
+  mode: GameModeId,
   options: { lifeLostIsRed: boolean },
 ): CompactVisitCard => {
   const bust = visit.bust
@@ -85,66 +123,95 @@ const cardFromX01Like = (
     tone = CompactVisitCardTone.Green
   }
 
-  return {
-    id: `visit-${visit.visitIndex}`,
-    smallPrint: visitOrdinalLabel(ordinal),
-    body: String(bust ? 0 : visit.visitScore),
-    tone,
-  }
+  return withVisitDetail(
+    {
+      id: `visit-${visit.visitIndex}`,
+      smallPrint: visitOrdinalLabel(ordinal),
+      body: String(bust ? 0 : visit.visitScore),
+      tone,
+    },
+    visit,
+    mode,
+  )
 }
 
-const cardFromTargetScoreVisit = (visit: Visit, ordinalFallback: number): CompactVisitCard => {
+const cardFromTargetScoreVisit = (
+  visit: Visit,
+  ordinalFallback: number,
+  mode: GameModeId,
+): CompactVisitCard => {
   const targetLabel = readMetadataString(visit, 'targetLabel') ?? visitOrdinalLabel(ordinalFallback)
 
-  return {
-    id: `visit-${visit.visitIndex}`,
-    smallPrint: targetLabel,
-    body: String(visit.visitScore),
-    tone: CompactVisitCardTone.White,
-  }
+  return withVisitDetail(
+    {
+      id: `visit-${visit.visitIndex}`,
+      smallPrint: targetLabel,
+      body: String(visit.visitScore),
+      tone: CompactVisitCardTone.White,
+    },
+    visit,
+    mode,
+  )
 }
 
-const cardFromTenUpOneDown = (visit: Visit): CompactVisitCard => {
+const cardFromTenUpOneDown = (visit: Visit, mode: GameModeId): CompactVisitCard => {
   const attempt = readMetadataNumber(visit, 'targetScore') ?? visit.scoreBefore
   const hit = visit.checkout
 
-  return {
-    id: `visit-${visit.visitIndex}`,
-    smallPrint: String(attempt),
-    body: String(visit.visitScore),
-    tone: hit ? CompactVisitCardTone.Green : CompactVisitCardTone.Red,
-  }
+  return withVisitDetail(
+    {
+      id: `visit-${visit.visitIndex}`,
+      smallPrint: String(attempt),
+      body: String(visit.visitScore),
+      tone: hit ? CompactVisitCardTone.Green : CompactVisitCardTone.Red,
+    },
+    visit,
+    mode,
+  )
 }
 
-const cardFromHunter = (visit: Visit, ordinal: number): CompactVisitCard => {
+const cardFromHunter = (visit: Visit, ordinal: number, mode: GameModeId): CompactVisitCard => {
   const advances = readMetadataNumber(visit, 'advances') ?? 0
 
-  return {
-    id: `visit-${visit.visitIndex}`,
-    smallPrint: visitOrdinalLabel(ordinal),
-    body: String(advances),
-    tone: CompactVisitCardTone.White,
-  }
+  return withVisitDetail(
+    {
+      id: `visit-${visit.visitIndex}`,
+      smallPrint: visitOrdinalLabel(ordinal),
+      body: String(advances),
+      tone: CompactVisitCardTone.White,
+    },
+    visit,
+    mode,
+  )
 }
 
-const cardFromBullRun = (visit: Visit, ordinal: number): CompactVisitCard => ({
-  id: `visit-${visit.visitIndex}`,
-  smallPrint: visitOrdinalLabel(ordinal),
-  body: String(visit.visitScore),
-  tone: CompactVisitCardTone.White,
-})
+const cardFromBullRun = (visit: Visit, ordinal: number, mode: GameModeId): CompactVisitCard =>
+  withVisitDetail(
+    {
+      id: `visit-${visit.visitIndex}`,
+      smallPrint: visitOrdinalLabel(ordinal),
+      body: String(visit.visitScore),
+      tone: CompactVisitCardTone.White,
+    },
+    visit,
+    mode,
+  )
 
-const cardFromBigNumbers = (visit: Visit): CompactVisitCard => {
+const cardFromBigNumbers = (visit: Visit, mode: GameModeId): CompactVisitCard => {
   const targetLabel = readMetadataString(visit, 'targetLabel') ?? String(visit.scoreBefore)
   const hitCount = readMetadataNumber(visit, 'hitCount') ?? 0
   const advanced = readMetadataBoolean(visit, 'advanced')
 
-  return {
-    id: `visit-${visit.visitIndex}`,
-    smallPrint: targetLabel,
-    body: String(hitCount),
-    tone: advanced === true ? CompactVisitCardTone.White : CompactVisitCardTone.Red,
-  }
+  return withVisitDetail(
+    {
+      id: `visit-${visit.visitIndex}`,
+      smallPrint: targetLabel,
+      body: String(hitCount),
+      tone: advanced === true ? CompactVisitCardTone.White : CompactVisitCardTone.Red,
+    },
+    visit,
+    mode,
+  )
 }
 
 const cardsFromJdcVisit = (visit: Visit): CompactVisitCard[] => {
@@ -159,13 +226,19 @@ const cardsFromJdcVisit = (visit: Visit): CompactVisitCard[] => {
   if (part === JdcChallengePart.Doubles) {
     return visit.darts.map((dart, dartIndex) => {
       const target = getJdcChallengeDartTarget(visit.visitIndex, dartIndex)
+      const targetLabel = getJdcChallengeTargetLabel(target)
       const hit = getJdcChallengeDoubleOutcome(dart, target) === JdcChallengeDoubleOutcome.Hit
 
       return {
         id: `visit-${visit.visitIndex}-dart-${dartIndex}`,
-        smallPrint: getJdcChallengeTargetLabel(target),
+        smallPrint: targetLabel,
         body: hit ? '1' : '0',
         tone: hit ? CompactVisitCardTone.Green : CompactVisitCardTone.White,
+        detail: {
+          headline: hit ? 'Hit' : 'Miss',
+          detail: targetLabel,
+          dartLine: formatDart(dart),
+        },
       }
     })
   }
@@ -174,12 +247,16 @@ const cardsFromJdcVisit = (visit: Visit): CompactVisitCard[] => {
   const isShanghai = visit.metadata?.isShanghai === true
 
   return [
-    {
-      id: `visit-${visit.visitIndex}`,
-      smallPrint: targetLabel,
-      body: String(visit.visitScore),
-      tone: isShanghai ? CompactVisitCardTone.Gold : CompactVisitCardTone.White,
-    },
+    withVisitDetail(
+      {
+        id: `visit-${visit.visitIndex}`,
+        smallPrint: targetLabel,
+        body: String(visit.visitScore),
+        tone: isShanghai ? CompactVisitCardTone.Gold : CompactVisitCardTone.White,
+      },
+      visit,
+      Mode.JdcChallenge,
+    ),
   ]
 }
 
@@ -193,13 +270,19 @@ const cardsFromJdcPendingDoubles = (
 
   return pendingDarts.map((dart, dartIndex) => {
     const target = getJdcChallengeDartTarget(visitIndex, dartIndex)
+    const targetLabel = getJdcChallengeTargetLabel(target)
     const hit = getJdcChallengeDoubleOutcome(dart, target) === JdcChallengeDoubleOutcome.Hit
 
     return {
       id: `pending-jdc-${visitIndex}-dart-${dartIndex}`,
-      smallPrint: getJdcChallengeTargetLabel(target),
+      smallPrint: targetLabel,
       body: hit ? '1' : '0',
       tone: hit ? CompactVisitCardTone.Green : CompactVisitCardTone.White,
+      detail: {
+        headline: hit ? 'Hit' : 'Miss',
+        detail: targetLabel,
+        dartLine: formatDart(dart),
+      },
     }
   })
 }
@@ -238,14 +321,21 @@ const cardsFromAroundTheClock = ({
 
   const completed = getAroundTheClockCompletedTargets(withPending, aimMode)
 
-  return completed
-    .map((target, index) => ({
+  // Chronological: oldest left, newest right (overflow clips the left).
+  return completed.map((target, index) => {
+    const dartsLabel = target.dartsToHit === 1 ? '1 dart' : `${target.dartsToHit} darts`
+
+    return {
       id: `atc-${target.label}-${index}`,
       smallPrint: target.label,
       body: String(target.dartsToHit),
       tone: CompactVisitCardTone.White,
-    }))
-    .toReversed()
+      detail: {
+        headline: target.label,
+        detail: dartsLabel,
+      },
+    }
+  })
 }
 
 const cardsFromVisits = (args: GetCompactVisitHistoryCardsArgs): CompactVisitCard[] => {
@@ -258,34 +348,40 @@ const cardsFromVisits = (args: GetCompactVisitHistoryCardsArgs): CompactVisitCar
 
     switch (mode) {
       case Mode.X01:
-        cards.push(...[cardFromX01Like(visit, ordinal, { lifeLostIsRed: false })])
+        cards.push(cardFromX01Like(visit, ordinal, mode, { lifeLostIsRed: false }))
         break
       case Mode.OneTwentyOne:
-        cards.push(...[cardFromX01Like(visit, ordinal, { lifeLostIsRed: true })])
+        cards.push(cardFromX01Like(visit, ordinal, mode, { lifeLostIsRed: true }))
         break
       case Mode.NinetyNineDarts:
-        cards.push({
-          id: `visit-${visit.visitIndex}`,
-          smallPrint: visitOrdinalLabel(ordinal),
-          body: String(visit.visitScore),
-          tone: CompactVisitCardTone.White,
-        })
+        cards.push(
+          withVisitDetail(
+            {
+              id: `visit-${visit.visitIndex}`,
+              smallPrint: visitOrdinalLabel(ordinal),
+              body: String(visit.visitScore),
+              tone: CompactVisitCardTone.White,
+            },
+            visit,
+            mode,
+          ),
+        )
         break
       case Mode.Bob27:
       case Mode.ClaimTheBoard:
-        cards.push(cardFromTargetScoreVisit(visit, ordinal))
+        cards.push(cardFromTargetScoreVisit(visit, ordinal, mode))
         break
       case Mode.TenUpOneDown:
-        cards.push(cardFromTenUpOneDown(visit))
+        cards.push(cardFromTenUpOneDown(visit, mode))
         break
       case Mode.Hunter:
-        cards.push(cardFromHunter(visit, ordinal))
+        cards.push(cardFromHunter(visit, ordinal, mode))
         break
       case Mode.BullRun:
-        cards.push(cardFromBullRun(visit, ordinal))
+        cards.push(cardFromBullRun(visit, ordinal, mode))
         break
       case Mode.BigNumbers:
-        cards.push(cardFromBigNumbers(visit))
+        cards.push(cardFromBigNumbers(visit, mode))
         break
       case Mode.JdcChallenge:
         cards.push(...cardsFromJdcVisit(visit))
@@ -300,7 +396,8 @@ const cardsFromVisits = (args: GetCompactVisitHistoryCardsArgs): CompactVisitCar
     cards.push(...cardsFromJdcPendingDoubles(nextVisitIndex, pendingDarts))
   }
 
-  return cards.toReversed()
+  // Chronological: oldest left, newest right (overflow clips the left).
+  return cards
 }
 
 export const getCompactVisitHistoryCards = (

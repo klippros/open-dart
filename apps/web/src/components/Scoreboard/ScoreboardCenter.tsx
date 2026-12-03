@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { Stack, useBreakpointValue } from '@chakra-ui/react'
+import { Stack } from '@chakra-ui/react'
 import { getAroundTheClockLiveStats } from '@open-dart/analytics/aroundTheClockStats'
 import { getBigNumbersLiveStats } from '@open-dart/analytics/bigNumbersVisitStats'
 import type { DoubleCheckoutStats } from '@open-dart/analytics/doubleCheckoutStats'
@@ -41,8 +41,6 @@ import type { MatchProgress } from '@open-dart/game/types/match'
 import type { DartThrow } from '@open-dart/game/types/dart'
 import type { GameConfig, GameModeId as GameModeIdType } from '@open-dart/game/types/gameMode'
 import type { Visit } from '@open-dart/game/types/visit'
-import { visitHistorySidebarBreakpoint } from '../../layout'
-import { CompactVisitHistoryRow } from './CompactVisitHistoryRow'
 import { JdcChallengeScorePanel } from './JdcChallengeScorePanel'
 import { NinetyNineDartsScorePanel } from './NinetyNineDartsScorePanel'
 import type { ScoreboardDisplayPlayer } from './PlayerScorePanel'
@@ -109,9 +107,6 @@ export const ScoreboardCenter = ({
   hideVisitDartSlots = false,
   waitingPlayerId = null,
 }: ScoreboardCenterProps) => {
-  const showCompactVisitHistory =
-    useBreakpointValue({ base: true, [visitHistorySidebarBreakpoint]: false }, { ssr: false }) ??
-    true
   const checkoutRules = toCheckoutSuggestionRules(mode, config)
   const showVisitDartSlots =
     mode !== GameModeId.AroundTheClock &&
@@ -256,57 +251,40 @@ export const ScoreboardCenter = ({
     }
   }, [activePlayer, mode, pendingDarts, visits])
 
-  const specialPanelCompactHistory =
-    showCompactVisitHistory &&
-    (mode === GameModeId.Hunter ||
-      mode === GameModeId.JdcChallenge ||
-      mode === GameModeId.NinetyNineDarts) ? (
-      <Stack gap={2}>
-        {playersForDisplay.map((player) => (
-          <CompactVisitHistoryRow
-            key={player.playerId}
-            mode={mode}
-            visits={visits}
-            playerId={player.playerId}
-            currentLeg={matchProgress?.currentLeg}
-            config={config}
-            pendingDarts={player.isActive ? pendingDarts : []}
-            aroundTheClockTargetIndex={player.aroundTheClockTargetIndex}
-            includePending={player.isActive}
-            showWaitingVisit={waitingPlayerId === player.playerId}
-          />
-        ))}
-      </Stack>
-    ) : null
-
   return (
     <Stack gap={5}>
       {mode === GameModeId.Hunter ? (
-        <Stack gap={3}>
-          <HunterBoardPanel
-            players={playersForDisplay}
-            visits={visits}
-            pendingDarts={pendingDarts}
-          />
-          {specialPanelCompactHistory}
-        </Stack>
-      ) : jdcChallengeLive !== null ? (
-        <Stack gap={3}>
-          <JdcChallengeScorePanel
-            stats={jdcChallengeLive.stats}
-            metrics={jdcChallengeLive.metrics}
-            isActive={activePlayer?.isActive ?? true}
-          />
-          {specialPanelCompactHistory}
-        </Stack>
-      ) : ninetyNineDartsMetrics !== null ? (
-        <Stack gap={3}>
-          <NinetyNineDartsScorePanel
-            metrics={ninetyNineDartsMetrics}
-            isActive={activePlayer?.isActive ?? true}
-          />
-          {specialPanelCompactHistory}
-        </Stack>
+        <HunterBoardPanel
+          players={playersForDisplay}
+          visits={visits}
+          pendingDarts={pendingDarts}
+          currentLeg={matchProgress?.currentLeg}
+          config={config}
+          waitingPlayerId={waitingPlayerId}
+        />
+      ) : jdcChallengeLive !== null && activePlayer !== undefined ? (
+        <JdcChallengeScorePanel
+          stats={jdcChallengeLive.stats}
+          metrics={jdcChallengeLive.metrics}
+          isActive={activePlayer.isActive}
+          playerId={activePlayer.playerId}
+          visits={visits}
+          pendingDarts={pendingDarts}
+          currentLeg={matchProgress?.currentLeg}
+          config={config}
+          waitingPlayerId={waitingPlayerId}
+        />
+      ) : ninetyNineDartsMetrics !== null && activePlayer !== undefined ? (
+        <NinetyNineDartsScorePanel
+          metrics={ninetyNineDartsMetrics}
+          isActive={activePlayer.isActive}
+          playerId={activePlayer.playerId}
+          visits={visits}
+          pendingDarts={pendingDarts}
+          currentLeg={matchProgress?.currentLeg}
+          config={config}
+          waitingPlayerId={waitingPlayerId}
+        />
       ) : (
         <PlayerScorePanels
           players={playersForDisplay}
@@ -318,7 +296,6 @@ export const ScoreboardCenter = ({
           challengeLegStatuses={challengeLegStatuses}
           challengeScoreDetails={challengeScoreDetails}
           legStartingPlayerIndex={legStartingPlayerIndex}
-          showCompactVisitHistory={showCompactVisitHistory}
           mode={mode}
           visits={visits}
           config={config}

@@ -106,8 +106,6 @@ export const gameModeDefinitions: Record<GameModeId, GameModeDefinition> = {
 export const getDefaultConfig = (mode: GameModeId): GameConfig =>
   gameModeDefinitions[mode].defaultConfig
 
-export const showsVisitHistory = (_mode: GameModeId): boolean => true
-
 export const supportsScoreCaller = (mode: GameModeId): boolean =>
   mode !== GameModeId.AroundTheClock &&
   mode !== GameModeId.ClaimTheBoard &&

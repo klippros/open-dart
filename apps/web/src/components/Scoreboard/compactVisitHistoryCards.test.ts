@@ -22,35 +22,42 @@ const baseVisit = (overrides: Partial<Visit> = {}): Visit => ({
 })
 
 describe('getCompactVisitHistoryCards', () => {
-  it('shows visit score with bust as 0 in red for X01', () => {
+  it('shows visit score with bust as 0 in red for X01 and keeps old detail for press', () => {
     const cards = getCompactVisitHistoryCards({
       mode: GameModeId.X01,
       playerId: 'p1',
       visits: [
-        baseVisit({ visitIndex: 0, visitScore: 60 }),
+        baseVisit({
+          visitIndex: 0,
+          visitScore: 60,
+          darts: [numberDart(20, DartMultiplier.Triple)],
+        }),
         baseVisit({ visitIndex: 1, visitScore: 0, bust: true, scoreAfter: 441 }),
         baseVisit({ visitIndex: 2, visitScore: 40, checkout: true, scoreAfter: 0 }),
       ],
     })
 
-    expect(cards).toEqual([
+    expect(cards).toMatchObject([
       {
-        id: 'visit-2',
-        smallPrint: '#3',
-        body: '40',
-        tone: CompactVisitCardTone.Green,
+        id: 'visit-0',
+        smallPrint: '#1',
+        body: '60',
+        tone: CompactVisitCardTone.White,
+        detail: { headline: '60', dartLine: 'T20' },
       },
       {
         id: 'visit-1',
         smallPrint: '#2',
         body: '0',
         tone: CompactVisitCardTone.Red,
+        detail: { headline: 'BUST' },
       },
       {
-        id: 'visit-0',
-        smallPrint: '#1',
-        body: '60',
-        tone: CompactVisitCardTone.White,
+        id: 'visit-2',
+        smallPrint: '#3',
+        body: '40',
+        tone: CompactVisitCardTone.Green,
+        detail: { headline: '40' },
       },
     ])
   })
@@ -70,12 +77,13 @@ describe('getCompactVisitHistoryCards', () => {
       ],
     })
 
-    expect(cards).toEqual([
+    expect(cards).toMatchObject([
       {
         id: 'visit-0',
         smallPrint: '#1',
         body: '45',
         tone: CompactVisitCardTone.Red,
+        detail: { headline: '120', sublabel: 'Lost life' },
       },
     ])
   })
@@ -92,12 +100,13 @@ describe('getCompactVisitHistoryCards', () => {
           }),
         ],
       }),
-    ).toEqual([
+    ).toMatchObject([
       {
         id: 'visit-0',
         smallPrint: 'D20',
         body: '40',
         tone: CompactVisitCardTone.White,
+        detail: { headline: '40', detail: 'D20 (2 hits)' },
       },
     ])
 
@@ -136,18 +145,19 @@ describe('getCompactVisitHistoryCards', () => {
           }),
         ],
       }),
-    ).toEqual([
-      {
-        id: 'visit-1',
-        smallPrint: '70',
-        body: '40',
-        tone: CompactVisitCardTone.Red,
-      },
+    ).toMatchObject([
       {
         id: 'visit-0',
         smallPrint: '60',
         body: '60',
         tone: CompactVisitCardTone.Green,
+      },
+      {
+        id: 'visit-1',
+        smallPrint: '70',
+        body: '40',
+        tone: CompactVisitCardTone.Red,
+        detail: { headline: '70', sublabel: 'Failed' },
       },
     ])
   })
@@ -170,8 +180,9 @@ describe('getCompactVisitHistoryCards', () => {
       aroundTheClockTargetIndex: 2,
     })
 
-    expect(withoutPending.map((card) => card.smallPrint)).toEqual(['2', '1'])
+    expect(withoutPending.map((card) => card.smallPrint)).toEqual(['1', '2'])
     expect(withoutPending.map((card) => card.body)).toEqual(['1', '1'])
+    expect(withoutPending[0]?.detail).toEqual({ headline: '1', detail: '1 dart' })
 
     const withPending = getCompactVisitHistoryCards({
       mode: GameModeId.AroundTheClock,
@@ -183,8 +194,8 @@ describe('getCompactVisitHistoryCards', () => {
       pendingDarts: [numberDart(3, DartMultiplier.Single)],
     })
 
-    expect(withPending.map((card) => card.smallPrint)).toEqual(['3', '2', '1'])
-    expect(withPending[0]?.body).toBe('1')
+    expect(withPending.map((card) => card.smallPrint)).toEqual(['1', '2', '3'])
+    expect(withPending.at(-1)?.body).toBe('1')
   })
 
   it('shows Hunter advances and Bull Run hit counts without color', () => {
@@ -194,12 +205,13 @@ describe('getCompactVisitHistoryCards', () => {
         playerId: 'p1',
         visits: [baseVisit({ metadata: { advances: 4, fieldNumberAfter: 12 } })],
       }),
-    ).toEqual([
+    ).toMatchObject([
       {
         id: 'visit-0',
         smallPrint: '#1',
         body: '4',
         tone: CompactVisitCardTone.White,
+        detail: { headline: '12', detail: '4 advances' },
       },
     ])
 
@@ -209,7 +221,11 @@ describe('getCompactVisitHistoryCards', () => {
         playerId: 'p1',
         visits: [baseVisit({ visitScore: 3, scoreAfter: 8 })],
       })[0],
-    ).toMatchObject({ body: '3', tone: CompactVisitCardTone.White })
+    ).toMatchObject({
+      body: '3',
+      tone: CompactVisitCardTone.White,
+      detail: { headline: '3', detail: '8' },
+    })
   })
 
   it('shows Big Numbers target and hits with red when not advanced', () => {
@@ -227,18 +243,18 @@ describe('getCompactVisitHistoryCards', () => {
           }),
         ],
       }),
-    ).toEqual([
-      {
-        id: 'visit-1',
-        smallPrint: '19',
-        body: '3',
-        tone: CompactVisitCardTone.White,
-      },
+    ).toMatchObject([
       {
         id: 'visit-0',
         smallPrint: '20',
         body: '1',
         tone: CompactVisitCardTone.Red,
+      },
+      {
+        id: 'visit-1',
+        smallPrint: '19',
+        body: '3',
+        tone: CompactVisitCardTone.White,
       },
     ])
   })
@@ -256,12 +272,13 @@ describe('getCompactVisitHistoryCards', () => {
       ],
     })
 
-    expect(shanghai).toEqual([
+    expect(shanghai).toMatchObject([
       {
         id: 'visit-0',
         smallPrint: '10',
         body: '72',
         tone: CompactVisitCardTone.Gold,
+        detail: { headline: '72', showStar: true },
       },
     ])
 
@@ -292,22 +309,24 @@ describe('getCompactVisitHistoryCards', () => {
       ],
     })
 
-    expect(doubles).toEqual([
+    expect(doubles).toMatchObject([
       {
-        id: `visit-${doublesVisitIndex}-dart-2`,
-        smallPrint: 'D3',
+        id: `visit-${doublesVisitIndex}-dart-0`,
+        smallPrint: 'D1',
         body: '1',
         tone: CompactVisitCardTone.Green,
+        detail: { headline: 'Hit', detail: 'D1' },
       },
       {
         id: `visit-${doublesVisitIndex}-dart-1`,
         smallPrint: 'D2',
         body: '0',
         tone: CompactVisitCardTone.White,
+        detail: { headline: 'Miss', detail: 'D2' },
       },
       {
-        id: `visit-${doublesVisitIndex}-dart-0`,
-        smallPrint: 'D1',
+        id: `visit-${doublesVisitIndex}-dart-2`,
+        smallPrint: 'D3',
         body: '1',
         tone: CompactVisitCardTone.Green,
       },

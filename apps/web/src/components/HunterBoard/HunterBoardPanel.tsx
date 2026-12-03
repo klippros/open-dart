@@ -1,6 +1,8 @@
 import { Box, Flex } from '@chakra-ui/react'
 import type { ScoreboardPlayerEntry } from '@open-dart/game/game/GameEngine'
 import type { DartThrow } from '@open-dart/game/types/dart'
+import { GameModeId } from '@open-dart/game/types/gameMode'
+import type { GameConfig } from '@open-dart/game/types/gameMode'
 import type { Visit } from '@open-dart/game/types/visit'
 import { getHunterStandingFieldNumber } from '@open-dart/game/hunter/hunterClock'
 import {
@@ -16,6 +18,7 @@ import {
   polarToCartesian,
   toBoardWorldPoint,
 } from '../DartPicker/dartboardLayout'
+import { CompactVisitHistoryRow } from '../Scoreboard/CompactVisitHistoryRow'
 import { HunterPlayerSideStats } from './HunterPlayerSideStats'
 
 export interface HunterBoardPanelProps {
@@ -26,6 +29,9 @@ export interface HunterBoardPanelProps {
    * previewed through applyDart; pending is used for live side-stat hit%/advances.
    */
   pendingDarts?: DartThrow[]
+  currentLeg?: number
+  config?: GameConfig
+  waitingPlayerId?: string | null
 }
 
 const HUNTER_PLAYER_COLORS = ['#2dd4bf', '#fbbf24'] as const
@@ -44,7 +50,14 @@ const NUMBER_LABEL_INNER_RADIUS = 52
 const NUMBER_LABEL_RADIUS =
   NUMBER_LABEL_INNER_RADIUS + (DARTBOARD_OUTER_RADIUS - NUMBER_LABEL_INNER_RADIUS) * 0.62
 
-export const HunterBoardPanel = ({ players, visits, pendingDarts = [] }: HunterBoardPanelProps) => {
+export const HunterBoardPanel = ({
+  players,
+  visits,
+  pendingDarts = [],
+  currentLeg,
+  config,
+  waitingPlayerId = null,
+}: HunterBoardPanelProps) => {
   const standingByNumber = new Map<number, string>()
   const aimByNumber = new Map<number, string>()
   const activePlayer = players.find((player) => player.isActive)
@@ -54,6 +67,7 @@ export const HunterBoardPanel = ({ players, visits, pendingDarts = [] }: HunterB
     opponent === undefined ? null : getHunterStandingFieldNumber(opponent.primaryScore)
   const leftPlayer = players[0]
   const rightPlayer = players[1]
+  const multiPlayer = players.length > 1
 
   players.forEach((player, index) => {
     const color =
@@ -199,25 +213,30 @@ export const HunterBoardPanel = ({ players, visits, pendingDarts = [] }: HunterB
       bg="whiteAlpha.50"
       w="full"
     >
-      {/* Board on top; players flank it on wider screens. */}
-      <Flex display={{ base: 'none', sm: 'flex' }} align="flex-start" gap={4} w="full">
+      {board}
+
+      <Flex align="flex-start" justify="space-between" gap={4} w="full" minW={0}>
         {leftStats}
-        {board}
         {rightStats}
       </Flex>
 
-      <Flex
-        display={{ base: 'flex', sm: 'none' }}
-        direction="column"
-        align="center"
-        gap={4}
-        w="full"
-      >
-        {board}
-        <Flex align="flex-start" justify="space-between" gap={4} w="full">
-          {leftStats}
-          {rightStats}
-        </Flex>
+      <Flex align="stretch" gap={2} w="full" minW={0}>
+        {players.map((player, index) => (
+          <Box key={player.playerId} flex="1 1 0" minW={0} w="50%">
+            <CompactVisitHistoryRow
+              mode={GameModeId.Hunter}
+              visits={visits}
+              playerId={player.playerId}
+              currentLeg={currentLeg}
+              config={config}
+              pendingDarts={player.isActive ? pendingDarts : []}
+              includePending={player.isActive}
+              showWaitingVisit={waitingPlayerId === player.playerId}
+              reserveSpace={multiPlayer}
+              align={multiPlayer ? (index === 0 ? 'start' : 'end') : 'center'}
+            />
+          </Box>
+        ))}
       </Flex>
     </Flex>
   )

@@ -5,9 +5,8 @@ import { GameBoardLayout } from '../components/GameBoardLayout'
 import { InputFlash } from '../components/InputFlash/InputFlash'
 import { Scoreboard } from '../components/Scoreboard/Scoreboard'
 import { useGamePage } from '../hooks/useGamePage'
-import { showsVisitHistory } from '@open-dart/game/game/gameModeDefinitions'
-import { mainContentMaxWidth, visitHistorySidebarBreakpoint } from '../layout'
-import { VisitInputMode } from '@open-dart/game/types/visit'
+import { shouldHideVisitDartSlots } from '../lib/game/resolveVisitEntryMode'
+import { gameMobileChromeBreakpoint, mainContentMaxWidth } from '../layout'
 import { GamePageDialogs } from './GamePageDialogs'
 
 export const GamePage = () => {
@@ -29,11 +28,8 @@ export const GamePage = () => {
     setVisitEntryMode,
     inputFlash,
   } = useGamePage()
-  // Match the side-history breakpoint so stacked history covers every width
-  // where the sidebar columns are hidden (no md–lg dead zone).
   const isMobile =
-    useBreakpointValue({ base: true, [visitHistorySidebarBreakpoint]: false }, { ssr: false }) ??
-    true
+    useBreakpointValue({ base: true, [gameMobileChromeBreakpoint]: false }, { ssr: false }) ?? true
 
   const inputDisabled = controller.isComplete || loadState.kind === 'conflict'
 
@@ -58,6 +54,10 @@ export const GamePage = () => {
 
   const flashOverlay = <InputFlash flash={inputFlash} />
 
+  const activeCheckoutTarget = controller.scoreboard.players.find(
+    (player) => player.isActive,
+  )?.primaryScore
+
   const scoreboard = (
     <Scoreboard
       mode={controller.session.mode}
@@ -67,15 +67,13 @@ export const GamePage = () => {
       players={controller.session.players}
       config={controller.session.config}
       matchProgress={controller.session.matchProgress}
-      hideVisitDartSlots={
-        visitEntryMode === VisitInputMode.VisitScore && controller.pendingDarts.length === 0
-      }
+      hideVisitDartSlots={shouldHideVisitDartSlots(
+        visitEntryMode,
+        controller.pendingDarts.length,
+        activeCheckoutTarget,
+      )}
     />
   )
-
-  const activeCheckoutTarget = controller.scoreboard.players.find(
-    (player) => player.isActive,
-  )?.primaryScore
 
   const picker = (
     <GameModeDartPicker
@@ -128,14 +126,7 @@ export const GamePage = () => {
       {dialogs}
       {flashOverlay}
       <Flex direction="column" h="100%" minH={0} flex="1" pt={{ base: 3, md: 4 }} pb={10}>
-        <GameBoardLayout
-          players={controller.session.players}
-          visits={controller.session.visits}
-          mode={controller.session.mode}
-          config={controller.session.config}
-          currentLeg={controller.session.matchProgress?.currentLeg}
-          showVisitHistory={showsVisitHistory(controller.session.mode)}
-        >
+        <GameBoardLayout>
           <Flex direction="column" justify="space-between" gap={8} flex="1" minH="100%">
             {scoreboard}
             {picker}
