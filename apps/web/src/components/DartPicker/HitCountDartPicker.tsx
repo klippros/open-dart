@@ -28,7 +28,7 @@ export const HitCountDartPicker = ({
 
   return (
     <Stack gap={3} h="100%" minH={0} w="full">
-      <Grid flex="1" minH={0} templateColumns="repeat(4, 1fr)" gap={3}>
+      <Grid flex="1" minH={0} templateColumns="repeat(2, 1fr)" gap={3}>
         {HIT_COUNTS.map((hitCount) => (
           <VisitDartSlotCard
             key={hitCount}
