@@ -1,6 +1,5 @@
 import { useMemo } from 'react'
 import { Stack } from '@chakra-ui/react'
-import { sumDartPoints } from '@open-dart/game/dartScoring'
 import { getAroundTheClockLiveStats } from '@open-dart/analytics/aroundTheClockStats'
 import { getBigNumbersLiveStats } from '@open-dart/analytics/bigNumbersVisitStats'
 import type { DoubleCheckoutStats } from '@open-dart/analytics/doubleCheckoutStats'
@@ -52,7 +51,6 @@ import {
   buildBigNumbersScoreMetrics,
   buildVisitScoreMetric,
 } from './scoreMetrics'
-import { VisitDartSlots } from './VisitDartSlots'
 import { HunterBoardPanel } from '../HunterBoard/HunterBoardPanel'
 
 export interface ScoreboardCenterProps {
@@ -66,6 +64,7 @@ export interface ScoreboardCenterProps {
   config: GameConfig
   matchProgress?: MatchProgress
   hideVisitDartSlots?: boolean
+  waitingPlayerId?: string | null
 }
 
 const buildChallengeScoreDetails = (
@@ -106,10 +105,10 @@ export const ScoreboardCenter = ({
   config,
   matchProgress,
   hideVisitDartSlots = false,
+  waitingPlayerId = null,
 }: ScoreboardCenterProps) => {
   const checkoutRules = toCheckoutSuggestionRules(mode, config)
   const showVisitDartSlots =
-    !hideVisitDartSlots &&
     mode !== GameModeId.AroundTheClock &&
     mode !== GameModeId.ClaimTheBoard &&
     mode !== GameModeId.Bob27 &&
@@ -118,8 +117,6 @@ export const ScoreboardCenter = ({
     mode !== GameModeId.Hunter &&
     mode !== GameModeId.BullRun &&
     mode !== GameModeId.JdcChallenge
-  const scoreBeforeVisit =
-    activePlayer === undefined ? 0 : activePlayer.primaryScore + sumDartPoints(pendingDarts)
   const legStartingPlayerIndex =
     players.length === 2
       ? getLegStartingPlayerIndex(
@@ -257,17 +254,36 @@ export const ScoreboardCenter = ({
   return (
     <Stack gap={5}>
       {mode === GameModeId.Hunter ? (
-        <HunterBoardPanel players={playersForDisplay} visits={visits} pendingDarts={pendingDarts} />
-      ) : jdcChallengeLive !== null ? (
+        <HunterBoardPanel
+          players={playersForDisplay}
+          visits={visits}
+          pendingDarts={pendingDarts}
+          currentLeg={matchProgress?.currentLeg}
+          config={config}
+          waitingPlayerId={waitingPlayerId}
+        />
+      ) : jdcChallengeLive !== null && activePlayer !== undefined ? (
         <JdcChallengeScorePanel
           stats={jdcChallengeLive.stats}
           metrics={jdcChallengeLive.metrics}
-          isActive={activePlayer?.isActive ?? true}
+          isActive={activePlayer.isActive}
+          playerId={activePlayer.playerId}
+          visits={visits}
+          pendingDarts={pendingDarts}
+          currentLeg={matchProgress?.currentLeg}
+          config={config}
+          waitingPlayerId={waitingPlayerId}
         />
-      ) : ninetyNineDartsMetrics !== null ? (
+      ) : ninetyNineDartsMetrics !== null && activePlayer !== undefined ? (
         <NinetyNineDartsScorePanel
           metrics={ninetyNineDartsMetrics}
-          isActive={activePlayer?.isActive ?? true}
+          isActive={activePlayer.isActive}
+          playerId={activePlayer.playerId}
+          visits={visits}
+          pendingDarts={pendingDarts}
+          currentLeg={matchProgress?.currentLeg}
+          config={config}
+          waitingPlayerId={waitingPlayerId}
         />
       ) : (
         <PlayerScorePanels
@@ -280,15 +296,14 @@ export const ScoreboardCenter = ({
           challengeLegStatuses={challengeLegStatuses}
           challengeScoreDetails={challengeScoreDetails}
           legStartingPlayerIndex={legStartingPlayerIndex}
-          checkoutRules={checkoutRules}
-        />
-      )}
-
-      {activePlayer !== undefined && showVisitDartSlots && (
-        <VisitDartSlots
-          scoreBeforeVisit={scoreBeforeVisit}
+          mode={mode}
+          visits={visits}
+          config={config}
           pendingDarts={pendingDarts}
-          config={checkoutRules}
+          waitingPlayerId={waitingPlayerId}
+          showVisitDartSlots={showVisitDartSlots}
+          hideVisitDartSlots={hideVisitDartSlots}
+          checkoutRules={checkoutRules}
         />
       )}
     </Stack>

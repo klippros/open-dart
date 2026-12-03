@@ -11,6 +11,7 @@ import type { DartThrow } from '@open-dart/game/types/dart'
 import { PressScaleButton } from '../PressScaleButton/PressScaleButton'
 import { DartBoardGraphic } from './DartBoardGraphic'
 import { DARTBOARD_VIEWBOX_SIZE } from './dartboardLayout'
+import { SquareBoardFrame } from './SquareBoardFrame'
 import { SwipeTrailGraphic } from './SwipeTrailGraphic'
 import { useDartBoardPointer } from './useDartBoardPointer'
 
@@ -92,39 +93,42 @@ export const DartPicker = ({
   const highlightOuterBull = keyboardPreview.highlightOuterBull
 
   return (
-    <Stack gap={3}>
-      <Box w="100%" touchAction="none" userSelect="none">
-        <svg
-          ref={svgRef}
-          viewBox={`0 0 ${DARTBOARD_VIEWBOX_SIZE} ${DARTBOARD_VIEWBOX_SIZE}`}
-          width="100%"
-          display="block"
-          cursor="pointer"
-          onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerUp}
-          onPointerLeave={handlePointerLeave}
-          onPointerCancel={handlePointerUp}
-          opacity={inputDisabled ? 0.85 : 1}
-          aria-label="Dartboard picker"
-        >
-          <DartBoardGraphic
-            hoveredNumber={hoveredNumber}
-            hoveredCenterZone={hoveredCenterZone}
-            activeCenterZone={activeCenterZone}
-            activeMultiplier={activeMultiplier}
-            inputDisabled={inputDisabled}
-            onNumberPointerDown={handleNumberPointerDown}
-            onCenterPointerDown={handleCenterPointerDown}
-            onNumberHover={handleNumberHover}
-            onCenterHover={handleCenterHover}
-          />
-          {swipeTrailStart === null ? null : (
-            <SwipeTrailGraphic nodes={[swipeTrailStart]} finger={swipeTrailFinger} />
-          )}
-        </svg>
-      </Box>
+    <Stack gap={3} h="100%" minH={0} w="full">
+      <SquareBoardFrame>
+        <Box w="100%" h="100%" touchAction="none" userSelect="none">
+          <svg
+            ref={svgRef}
+            viewBox={`0 0 ${DARTBOARD_VIEWBOX_SIZE} ${DARTBOARD_VIEWBOX_SIZE}`}
+            width="100%"
+            height="100%"
+            display="block"
+            cursor="pointer"
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerUp}
+            onPointerLeave={handlePointerLeave}
+            onPointerCancel={handlePointerUp}
+            opacity={inputDisabled ? 0.85 : 1}
+            aria-label="Dartboard picker"
+          >
+            <DartBoardGraphic
+              hoveredNumber={hoveredNumber}
+              hoveredCenterZone={hoveredCenterZone}
+              activeCenterZone={activeCenterZone}
+              activeMultiplier={activeMultiplier}
+              inputDisabled={inputDisabled}
+              onNumberPointerDown={handleNumberPointerDown}
+              onCenterPointerDown={handleCenterPointerDown}
+              onNumberHover={handleNumberHover}
+              onCenterHover={handleCenterHover}
+            />
+            {swipeTrailStart === null ? null : (
+              <SwipeTrailGraphic nodes={[swipeTrailStart]} finger={swipeTrailFinger} />
+            )}
+          </svg>
+        </Box>
+      </SquareBoardFrame>
 
-      <Grid templateColumns="repeat(3, 1fr)" gap={2}>
+      <Grid flexShrink={0} templateColumns="repeat(3, 1fr)" gap={2}>
         <PressScaleButton
           variant="cta"
           h={scoreInputButtonHeight}
@@ -160,7 +164,9 @@ export const DartPicker = ({
       </Grid>
 
       <PressScaleButton
+        flexShrink={0}
         variant="cta"
+        h={scoreInputButtonHeight}
         {...scoringActionTypeProps}
         disabled={undoDisabled}
         onClick={onUndo}

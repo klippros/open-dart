@@ -16,8 +16,8 @@ export const ScoringInputCard = ({
   onEntryModeChange,
   children,
 }: ScoringInputCardProps) => (
-  <Box>
-    <Flex justify="flex-end" align="flex-end" gap={1} mb={2}>
+  <Flex direction="column" h="100%" minH={0} w="full">
+    <Flex flexShrink={0} justify="flex-end" align="flex-end" gap={1} mb={2}>
       <ScoringFolderTab
         label="Visit"
         active={entryMode === VisitInputMode.VisitScore}
@@ -34,6 +34,8 @@ export const ScoringInputCard = ({
         }}
       />
     </Flex>
-    {children}
-  </Box>
+    <Box flex="1" minH={0} display="flex" flexDirection="column">
+      {children}
+    </Box>
+  </Flex>
 )

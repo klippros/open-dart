@@ -1,6 +1,7 @@
 import { Grid, Stack } from '@chakra-ui/react'
 import { VisitDartSlotCard } from '../Scoreboard/VisitDartSlotCard'
 import { PressScaleButton } from '../PressScaleButton/PressScaleButton'
+import { undoButtonHeight } from '../../layout'
 import { scoringActionTypeProps } from '../../scoringType'
 import { useUiSounds } from '../../hooks/useUiSounds'
 import { getAroundTheClockConfig } from '@open-dart/game/aroundTheClock/aroundTheClockConfig'
@@ -54,8 +55,8 @@ export const AroundTheClockDartPicker = ({
   )
 
   return (
-    <Stack gap={3}>
-      <Grid templateColumns="repeat(3, 1fr)" gap={3}>
+    <Stack gap={3} h="100%" minH={0} w="full">
+      <Grid flex="1" minH={0} templateColumns="repeat(3, 1fr)" gap={3}>
         {SLOT_ORDINALS.map((ordinal, slotIndex) => {
           const isThrown = slotIndex < pendingDarts.length
           const isSelectable = !isThrown && availableOrdinals.has(ordinal)
@@ -71,7 +72,7 @@ export const AroundTheClockDartPicker = ({
                   slotIndex,
                 )}
                 variant="thrown"
-                size="comfortable"
+                size="fluid"
               />
             )
           }
@@ -83,7 +84,7 @@ export const AroundTheClockDartPicker = ({
                 label={currentTargetLabel}
                 variant="selectable"
                 tone="green"
-                size="comfortable"
+                size="fluid"
                 disabled={inputDisabled}
                 ariaLabel={`Hit ${currentTargetLabel} on ${ORDINAL_LABELS[ordinal]} dart`}
                 onClick={() => {
@@ -96,29 +97,33 @@ export const AroundTheClockDartPicker = ({
             )
           }
 
-          return <VisitDartSlotCard key={ordinal} label={null} variant="empty" size="comfortable" />
+          return <VisitDartSlotCard key={ordinal} label={null} variant="empty" size="fluid" />
         })}
       </Grid>
 
-      <VisitDartSlotCard
-        label={dartsLeft === 1 ? 'Miss' : 'No hits'}
-        variant={dartsLeft === 0 || inputDisabled ? 'empty' : 'selectable'}
-        tone="red"
-        size="comfortable"
-        disabled={inputDisabled || dartsLeft === 0}
-        ariaLabel={dartsLeft === 1 ? 'Miss' : `No hits — miss ${dartsLeft} darts`}
-        onClick={
-          dartsLeft === 0 || inputDisabled
-            ? undefined
-            : () => {
-                playMiss()
-                onDarts(buildDartsForMissAll(dartsLeft))
-              }
-        }
-      />
+      <Stack flex="1" minH={0}>
+        <VisitDartSlotCard
+          label={dartsLeft === 1 ? 'Miss' : 'No hits'}
+          variant={dartsLeft === 0 || inputDisabled ? 'empty' : 'selectable'}
+          tone="red"
+          size="fluid"
+          disabled={inputDisabled || dartsLeft === 0}
+          ariaLabel={dartsLeft === 1 ? 'Miss' : `No hits — miss ${dartsLeft} darts`}
+          onClick={
+            dartsLeft === 0 || inputDisabled
+              ? undefined
+              : () => {
+                  playMiss()
+                  onDarts(buildDartsForMissAll(dartsLeft))
+                }
+          }
+        />
+      </Stack>
 
       <PressScaleButton
+        flexShrink={0}
         variant="cta"
+        h={undoButtonHeight}
         {...scoringActionTypeProps}
         disabled={undoDisabled}
         onClick={onUndo}

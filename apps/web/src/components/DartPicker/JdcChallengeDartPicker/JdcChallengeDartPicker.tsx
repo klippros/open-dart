@@ -2,6 +2,7 @@ import { Box, Grid, Stack } from '@chakra-ui/react'
 import { useCallback, useMemo } from 'react'
 import { VisitDartSlotCard } from '../../Scoreboard/VisitDartSlotCard'
 import { PressScaleButton } from '../../PressScaleButton/PressScaleButton'
+import { undoButtonHeight } from '../../../layout'
 import { scoringActionTypeProps } from '../../../scoringType'
 import { useUiSounds } from '../../../hooks/useUiSounds'
 import {
@@ -44,10 +45,8 @@ const DOUBLE_SWIPE_OUTCOMES = new Set<string>(Object.values(JdcChallengeDoubleOu
 
 const reverseForDisplay = <T,>(items: T[]): T[] => [...items].reverse()
 
-const shanghaiSlotSize = (
-  outcome: JdcChallengeShanghaiOutcome,
-): 'comfortable' | 'comfortableHalf' =>
-  outcome === JdcChallengeShanghaiOutcome.Double ? 'comfortableHalf' : 'comfortable'
+const shanghaiOutcomeFlex = (outcome: JdcChallengeShanghaiOutcome): string =>
+  outcome === JdcChallengeShanghaiOutcome.Double ? '0.5 1 0' : '1 1 0'
 
 const shanghaiLabel = (outcome: JdcChallengeShanghaiOutcome, targetNumber: number): string => {
   switch (outcome) {
@@ -193,11 +192,14 @@ export const JdcChallengeDartPicker = ({
   const swipe = isDoubles ? doublesSwipe : shanghaiSwipe
 
   return (
-    <Stack gap={3}>
-      <Box position="relative">
+    <Stack gap={3} h="100%" minH={0} w="full">
+      <Box position="relative" flex="1" minH={0} w="full">
         <Grid
           ref={swipe.gridRef}
-          templateColumns={`repeat(${JDC_CHALLENGE_MAX_DARTS_PER_VISIT}, 1fr)`}
+          h="100%"
+          minH={0}
+          w="full"
+          templateColumns={`repeat(${JDC_CHALLENGE_MAX_DARTS_PER_VISIT}, minmax(0, 1fr))`}
           gap={3}
           touchAction={swipe.gridTouchAction}
           {...swipe.gridPointerProps}
@@ -219,7 +221,7 @@ export const JdcChallengeDartPicker = ({
               const selectedOutcome = isThrown ? thrownOutcome : previewOutcome
 
               return (
-                <Stack key={slotIndex} gap={2}>
+                <Stack key={slotIndex} gap={2} h="100%" minH={0}>
                   {doubleDisplay.map((outcome) => {
                     const isSelected = selectedOutcome === outcome
                     const showActiveChrome =
@@ -231,6 +233,8 @@ export const JdcChallengeDartPicker = ({
                         data-swipe-column={isThrown ? undefined : slotIndex}
                         data-swipe-outcome={isThrown ? undefined : outcome}
                         gap={0}
+                        flex="1 1 0"
+                        minH={0}
                       >
                         <VisitDartSlotCard
                           label={
@@ -258,7 +262,7 @@ export const JdcChallengeDartPicker = ({
                                 ? toneForMissable(outcome === JdcChallengeDoubleOutcome.Miss)
                                 : 'neutral'
                           }
-                          size="comfortable"
+                          size="fluid"
                           showArrow={false}
                           disabled={selectedOutcome !== null ? true : !tapTarget}
                           ariaLabel={`${doubleLabel(outcome, dartTargetLabel)} on dart ${slotIndex + 1}`}
@@ -285,7 +289,7 @@ export const JdcChallengeDartPicker = ({
             const selectedOutcome = isThrown ? thrownOutcome : previewOutcome
 
             return (
-              <Stack key={slotIndex} gap={2}>
+              <Stack key={slotIndex} gap={2} h="100%" minH={0}>
                 {shanghaiDisplay.map((outcome) => {
                   const isSelected = selectedOutcome === outcome
                   const showActiveChrome =
@@ -297,6 +301,8 @@ export const JdcChallengeDartPicker = ({
                       data-swipe-column={isThrown ? undefined : slotIndex}
                       data-swipe-outcome={isThrown ? undefined : outcome}
                       gap={0}
+                      flex={shanghaiOutcomeFlex(outcome)}
+                      minH={0}
                     >
                       <VisitDartSlotCard
                         label={
@@ -324,7 +330,7 @@ export const JdcChallengeDartPicker = ({
                               ? toneForMissable(outcome === JdcChallengeShanghaiOutcome.Miss)
                               : 'neutral'
                         }
-                        size={shanghaiSlotSize(outcome)}
+                        size="fluid"
                         showArrow={false}
                         disabled={selectedOutcome !== null ? true : !tapTarget}
                         ariaLabel={`${shanghaiLabel(outcome, shanghaiTargetNumber)} on dart ${slotIndex + 1}`}
@@ -347,7 +353,9 @@ export const JdcChallengeDartPicker = ({
       </Box>
 
       <PressScaleButton
+        flexShrink={0}
         variant="cta"
+        h={undoButtonHeight}
         {...scoringActionTypeProps}
         disabled={undoDisabled}
         onClick={onUndo}

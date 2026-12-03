@@ -10,6 +10,10 @@ export interface VisitDartSlotsProps {
   pendingDarts: DartThrow[]
   config?: CheckoutRules | null
   scoreBeforeVisit?: number
+  /** Compact chrome for in-score-card layout. */
+  compact?: boolean
+  /** When false, empty slots stay blank (no checkout suggestions). */
+  suggestCheckout?: boolean
 }
 
 const SLOT_KEYS = ['first', 'second', 'third'] as const
@@ -44,19 +48,23 @@ export const VisitDartSlots = ({
   pendingDarts,
   config = null,
   scoreBeforeVisit = 0,
+  compact = false,
+  suggestCheckout = true,
 }: VisitDartSlotsProps) => {
   const slots =
-    config === null
+    config === null || !suggestCheckout
       ? getSimpleVisitDartSlots(pendingDarts)
       : getVisitDartSlots(scoreBeforeVisit, pendingDarts, config)
 
   return (
-    <Grid templateColumns="repeat(3, 1fr)" gap={3}>
+    <Grid templateColumns="repeat(3, 1fr)" gap={compact ? 1.5 : 3}>
       {slots.map((slot, index) => (
         <VisitDartSlotCard
           key={SLOT_KEYS[index]}
           label={slot.label}
           variant={toSlotVariant(slot.kind)}
+          size={compact ? 'compact' : 'default'}
+          showArrow={!compact}
         />
       ))}
     </Grid>

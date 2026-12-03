@@ -1,6 +1,7 @@
 import { Grid, Stack } from '@chakra-ui/react'
 import { VisitDartSlotCard } from '../Scoreboard/VisitDartSlotCard'
 import { PressScaleButton } from '../PressScaleButton/PressScaleButton'
+import { undoButtonHeight } from '../../layout'
 import { scoringActionTypeProps } from '../../scoringType'
 import { useUiSounds } from '../../hooks/useUiSounds'
 
@@ -23,13 +24,13 @@ export const TenUpOneDownDartPicker = ({
   const cardVariant = inputDisabled ? 'empty' : 'selectable'
 
   return (
-    <Stack gap={3}>
-      <Grid templateColumns="repeat(2, 1fr)" gap={3}>
+    <Stack gap={3} h="100%" minH={0} w="full">
+      <Grid flex="1" minH={0} templateColumns="repeat(2, 1fr)" gap={3}>
         <VisitDartSlotCard
           label="Failed"
           variant={cardVariant}
           tone="red"
-          size="comfortable"
+          size="fluid"
           showArrow={false}
           disabled={inputDisabled}
           ariaLabel={`Failed checkout on ${checkoutTarget}`}
@@ -46,7 +47,7 @@ export const TenUpOneDownDartPicker = ({
           label="Checkout"
           variant={cardVariant}
           tone="green"
-          size="comfortable"
+          size="fluid"
           showArrow={false}
           disabled={inputDisabled}
           ariaLabel={`Checkout ${checkoutTarget}`}
@@ -62,7 +63,9 @@ export const TenUpOneDownDartPicker = ({
       </Grid>
 
       <PressScaleButton
+        flexShrink={0}
         variant="cta"
+        h={undoButtonHeight}
         {...scoringActionTypeProps}
         disabled={undoDisabled}
         onClick={onUndo}

@@ -2,6 +2,7 @@ import { Box, Grid, Stack } from '@chakra-ui/react'
 import { useCallback } from 'react'
 import { VisitDartSlotCard } from '../../Scoreboard/VisitDartSlotCard'
 import { PressScaleButton } from '../../PressScaleButton/PressScaleButton'
+import { undoButtonHeight } from '../../../layout'
 import { scoringActionTypeProps } from '../../../scoringType'
 import { useUiSounds } from '../../../hooks/useUiSounds'
 import { buildNinetyNineDartsThrow } from '@open-dart/game/ninetyNineDarts/buildNinetyNineDarts'
@@ -39,12 +40,6 @@ const SWIPE_OUTCOMES = new Set<string>(Object.values(NinetyNineDartsOutcome))
 
 /** Picker outcomes are bottom→top; reverse for visual column (Double at top). */
 const reverseForDisplay = <T,>(items: T[]): T[] => [...items].reverse()
-
-const getOutcomeSlotSize = (
-  outcome: NinetyNineDartsOutcome,
-  hasTriple: boolean,
-): 'comfortable' | 'comfortableHalf' =>
-  hasTriple && outcome === NinetyNineDartsOutcome.Double ? 'comfortableHalf' : 'comfortable'
 
 const isSwipeOutcome = (value: string): value is NinetyNineDartsOutcome => SWIPE_OUTCOMES.has(value)
 
@@ -111,10 +106,12 @@ export const NinetyNineDartsDartPicker = ({
   })
 
   return (
-    <Stack gap={3} w="full">
-      <Box position="relative" w="full">
+    <Stack gap={3} h="100%" minH={0} w="full">
+      <Box position="relative" flex="1" minH={0} w="full">
         <Grid
           ref={gridRef}
+          h="100%"
+          minH={0}
           w="full"
           templateColumns={`repeat(${NINETY_NINE_DARTS_MAX_DARTS_PER_VISIT}, minmax(0, 1fr))`}
           gap={3}
@@ -133,7 +130,7 @@ export const NinetyNineDartsDartPicker = ({
 
             if (selectedOutcome !== null) {
               return (
-                <Stack key={slotIndex} gap={2}>
+                <Stack key={slotIndex} gap={2} h="100%" minH={0}>
                   {displayOutcomes.map((outcome) => {
                     const isSelected = outcome === selectedOutcome
 
@@ -143,12 +140,18 @@ export const NinetyNineDartsDartPicker = ({
                         data-swipe-column={isThrown ? undefined : slotIndex}
                         data-swipe-outcome={isThrown ? undefined : outcome}
                         gap={0}
+                        flex={
+                          hasTriple && outcome === NinetyNineDartsOutcome.Double
+                            ? '0.5 1 0'
+                            : '1 1 0'
+                        }
+                        minH={0}
                       >
                         <VisitDartSlotCard
                           label={isSelected ? OUTCOME_LABELS[outcome] : null}
                           variant={isSelected ? 'thrown' : 'empty'}
                           tone={isSelected ? toneForOutcome(outcome) : 'neutral'}
-                          size={getOutcomeSlotSize(outcome, hasTriple)}
+                          size="fluid"
                           showArrow={false}
                         />
                       </Stack>
@@ -159,7 +162,7 @@ export const NinetyNineDartsDartPicker = ({
             }
 
             return (
-              <Stack key={slotIndex} gap={2}>
+              <Stack key={slotIndex} gap={2} h="100%" minH={0}>
                 {displayOutcomes.map((outcome) => {
                   const showActiveChrome = tapTarget || isAvailableColumn
 
@@ -169,12 +172,16 @@ export const NinetyNineDartsDartPicker = ({
                       data-swipe-column={slotIndex}
                       data-swipe-outcome={outcome}
                       gap={0}
+                      flex={
+                        hasTriple && outcome === NinetyNineDartsOutcome.Double ? '0.5 1 0' : '1 1 0'
+                      }
+                      minH={0}
                     >
                       <VisitDartSlotCard
                         label={OUTCOME_LABELS[outcome]}
                         variant={showActiveChrome ? 'selectable' : 'empty'}
                         tone={showActiveChrome ? toneForOutcome(outcome) : 'neutral'}
-                        size={getOutcomeSlotSize(outcome, hasTriple)}
+                        size="fluid"
                         showArrow={false}
                         disabled={!tapTarget}
                         ariaLabel={`${OUTCOME_LABELS[outcome]} on dart ${slotIndex + 1}`}
@@ -198,7 +205,9 @@ export const NinetyNineDartsDartPicker = ({
 
       {hideUndo ? null : (
         <PressScaleButton
+          flexShrink={0}
           variant="cta"
+          h={undoButtonHeight}
           {...scoringActionTypeProps}
           disabled={undoDisabled}
           onClick={onUndo}

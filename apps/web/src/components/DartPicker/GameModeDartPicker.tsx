@@ -1,3 +1,5 @@
+import { Box } from '@chakra-ui/react'
+import type { ReactNode } from 'react'
 import { AroundTheClockDartPicker } from './AroundTheClockDartPicker'
 import { BigNumbersDartPicker } from './BigNumbersDartPicker'
 import { ClaimTheBoardDartPicker } from './ClaimTheBoardDartPicker'
@@ -62,12 +64,18 @@ export const GameModeDartPicker = ({
   inputDisabled,
   undoDisabled = inputDisabled,
 }: GameModeDartPickerProps) => {
+  const fill = (node: ReactNode) => (
+    <Box h="100%" minH={0} w="full" display="flex" flexDirection="column">
+      {node}
+    </Box>
+  )
+
   if (
     mode === GameModeId.AroundTheClock &&
     isAroundTheClockConfig(mode, config) &&
     aroundTheClockTargetIndex !== undefined
   ) {
-    return (
+    return fill(
       <AroundTheClockDartPicker
         committedTargetIndex={aroundTheClockTargetIndex}
         pendingDarts={pendingDarts}
@@ -76,7 +84,7 @@ export const GameModeDartPicker = ({
         onUndo={onUndo}
         inputDisabled={inputDisabled}
         undoDisabled={undoDisabled}
-      />
+      />,
     )
   }
 
@@ -85,7 +93,7 @@ export const GameModeDartPicker = ({
     isClaimTheBoardConfig(mode, config) &&
     claimTheBoardTargetIndex !== undefined
   ) {
-    return (
+    return fill(
       <ClaimTheBoardDartPicker
         targetIndex={claimTheBoardTargetIndex}
         aimMode={config.aimMode}
@@ -93,36 +101,36 @@ export const GameModeDartPicker = ({
         onUndo={onUndo}
         inputDisabled={inputDisabled}
         undoDisabled={undoDisabled}
-      />
+      />,
     )
   }
 
   if (mode === GameModeId.Bob27 && bob27TargetIndex !== undefined) {
-    return (
+    return fill(
       <Bob27DartPicker
         targetIndex={bob27TargetIndex}
         onDarts={onDarts}
         onUndo={onUndo}
         inputDisabled={inputDisabled}
         undoDisabled={undoDisabled}
-      />
+      />,
     )
   }
 
   if (mode === GameModeId.BigNumbers && bigNumbersTargetIndex !== undefined) {
-    return (
+    return fill(
       <BigNumbersDartPicker
         targetIndex={bigNumbersTargetIndex}
         onDarts={onDarts}
         onUndo={onUndo}
         inputDisabled={inputDisabled}
         undoDisabled={undoDisabled}
-      />
+      />,
     )
   }
 
   if (mode === GameModeId.NinetyNineDarts && isNinetyNineDartsConfig(mode, config)) {
-    return (
+    return fill(
       <NinetyNineDartsDartPicker
         target={config.target}
         pendingDarts={pendingDarts}
@@ -130,12 +138,12 @@ export const GameModeDartPicker = ({
         onUndo={onUndo}
         inputDisabled={inputDisabled}
         undoDisabled={undoDisabled}
-      />
+      />,
     )
   }
 
   if (mode === GameModeId.BullRun) {
-    return (
+    return fill(
       <NinetyNineDartsDartPicker
         target={{ kind: NinetyNineDartsTargetKind.Bull }}
         pendingDarts={pendingDarts}
@@ -143,12 +151,12 @@ export const GameModeDartPicker = ({
         onUndo={onUndo}
         inputDisabled={inputDisabled}
         undoDisabled={undoDisabled}
-      />
+      />,
     )
   }
 
   if (mode === GameModeId.JdcChallenge && jdcChallengeVisitIndex !== undefined) {
-    return (
+    return fill(
       <JdcChallengeDartPicker
         visitIndex={jdcChallengeVisitIndex}
         pendingDarts={pendingDarts}
@@ -156,12 +164,12 @@ export const GameModeDartPicker = ({
         onUndo={onUndo}
         inputDisabled={inputDisabled}
         undoDisabled={undoDisabled}
-      />
+      />,
     )
   }
 
   if (mode === GameModeId.Hunter && hunterFieldNumber !== undefined) {
-    return (
+    return fill(
       <HunterDartPicker
         committedFieldNumber={hunterFieldNumber}
         pendingDarts={pendingDarts}
@@ -169,25 +177,25 @@ export const GameModeDartPicker = ({
         onUndo={onUndo}
         inputDisabled={inputDisabled}
         undoDisabled={undoDisabled}
-      />
+      />,
     )
   }
 
   if (!supportsVisitScoreInput(mode)) {
-    return (
+    return fill(
       <DartPicker
         onDart={onDart}
         onUndo={onUndo}
         inputDisabled={inputDisabled}
         undoDisabled={undoDisabled}
-      />
+      />,
     )
   }
 
   const hasPendingDarts = pendingDarts.length > 0
   const showVisitScorePicker = visitEntryMode === VisitInputMode.VisitScore && !hasPendingDarts
 
-  return (
+  return fill(
     <ScoringInputCard
       entryMode={visitEntryMode}
       visitTabDisabled={hasPendingDarts}
@@ -218,6 +226,6 @@ export const GameModeDartPicker = ({
           undoDisabled={undoDisabled}
         />
       )}
-    </ScoringInputCard>
+    </ScoringInputCard>,
   )
 }

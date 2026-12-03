@@ -20,6 +20,7 @@ export interface ScoreboardProps {
   config: GameConfig
   matchProgress?: GameSession['matchProgress']
   hideVisitDartSlots?: boolean
+  waitingPlayerId?: string | null
 }
 
 export const Scoreboard = ({
@@ -31,6 +32,7 @@ export const Scoreboard = ({
   config,
   matchProgress,
   hideVisitDartSlots = false,
+  waitingPlayerId = null,
 }: ScoreboardProps) => {
   const legAndMatchAverages = useMemo(
     () =>
@@ -65,6 +67,7 @@ export const Scoreboard = ({
       config={config}
       matchProgress={matchProgress}
       hideVisitDartSlots={hideVisitDartSlots}
+      waitingPlayerId={waitingPlayerId}
     />
   )
 }

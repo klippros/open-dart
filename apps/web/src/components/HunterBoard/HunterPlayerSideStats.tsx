@@ -38,10 +38,7 @@ export const HunterPlayerSideStats = ({
       gap={1}
       flex="1 1 0"
       minW={0}
-      w={{ base: 'auto', sm: '120px' }}
-      flexGrow={{ base: 1, sm: 0 }}
-      flexShrink={{ base: 1, sm: 0 }}
-      flexBasis={{ base: 0, sm: '120px' }}
+      w="50%"
       opacity={player.isActive ? 1 : 0.65}
       textAlign={textAlign}
       align={align === 'start' ? 'flex-start' : 'flex-end'}

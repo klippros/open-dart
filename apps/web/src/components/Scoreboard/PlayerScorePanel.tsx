@@ -1,17 +1,23 @@
-import { Box, Flex, Grid, Heading, Stack, Text } from '@chakra-ui/react'
-import { getCheckoutPathLabel } from '@open-dart/game/checkout/checkoutSuggestions'
+import { Box, Flex, Grid, Heading, Stack } from '@chakra-ui/react'
 import type { ScoreboardPlayerEntry } from '@open-dart/game/game/GameEngine'
-import type { CheckoutRules } from '@open-dart/game/types/checkout'
 import type { ChallengeLegStatus } from '@open-dart/game/types/match'
 import type { DoubleCheckoutStats } from '@open-dart/analytics/doubleCheckoutStats'
+import { sumDartPoints } from '@open-dart/game/dartScoring'
+import type { CheckoutRules } from '@open-dart/game/types/checkout'
+import type { DartThrow } from '@open-dart/game/types/dart'
+import type { GameConfig, GameModeId } from '@open-dart/game/types/gameMode'
+import type { Visit } from '@open-dart/game/types/visit'
 import { LegStarterIcon } from '../LegStarterIcon/LegStarterIcon'
 import { TruncatedName } from '../TruncatedName/TruncatedName'
 import { ChallengeLegDots } from './ChallengeLegDots'
+import { CompactVisitHistoryRow } from './CompactVisitHistoryRow'
 import { LegWinDots } from './LegWinDots'
 import { OneTwentyOneLives } from './OneTwentyOneLives'
+import { resolvePlayerVisitDarts } from './resolvePlayerVisitDarts'
 import { ScoreMetricRow } from './ScoreMetricRow'
 import type { ChallengeScoreDetails, ScoreMetric } from './scoreMetrics'
 import { buildAverageScoreMetrics, scoreMetricsFromSecondaryLabel } from './scoreMetrics'
+import { VisitDartSlots } from './VisitDartSlots'
 
 export type PlayerScorePanelAlign = 'left' | 'right' | 'solo'
 
@@ -39,8 +45,17 @@ export interface PlayerScorePanelProps {
   challengeLegStatuses?: ChallengeLegStatus[]
   challengeScoreDetails?: ChallengeScoreDetails
   isLegStarter?: boolean
-  checkoutRules?: CheckoutRules | null
   matchCheckout?: DoubleCheckoutStats
+  mode?: GameModeId
+  visits?: Visit[]
+  config?: GameConfig
+  pendingDarts?: DartThrow[]
+  waitingPlayerId?: string | null
+  showVisitDartSlots?: boolean
+  hideVisitDartSlots?: boolean
+  checkoutRules?: CheckoutRules | null
+  /** When a sibling shows dart slots, show them here too (no invisible placeholder). */
+  reserveVisitDartSlotsSpace?: boolean
 }
 
 const resolveScoreMetrics = ({
@@ -216,11 +231,17 @@ export const PlayerScorePanel = ({
   challengeLegStatuses,
   challengeScoreDetails,
   isLegStarter = false,
-  checkoutRules = null,
   matchCheckout,
+  mode,
+  visits = [],
+  config,
+  pendingDarts = [],
+  waitingPlayerId = null,
+  showVisitDartSlots = false,
+  hideVisitDartSlots = false,
+  checkoutRules = null,
+  reserveVisitDartSlotsSpace = false,
 }: PlayerScorePanelProps) => {
-  const checkoutPathLabel =
-    checkoutRules === null ? null : getCheckoutPathLabel(player.primaryScore, checkoutRules)
   const scoreMetrics = resolveScoreMetrics({
     player,
     legAverage,
@@ -229,6 +250,25 @@ export const PlayerScorePanel = ({
     challengeScoreDetails,
     matchCheckout,
   })
+  const visitDarts = showVisitDartSlots
+    ? resolvePlayerVisitDarts({
+        isActive: player.isActive,
+        pendingDarts,
+        visits,
+        playerId: player.playerId,
+        currentLeg,
+        hideVisitDartSlots,
+      })
+    : { showSlots: false, darts: [], suggestCheckout: false }
+  const scoreBeforeVisit = player.isActive
+    ? player.primaryScore + sumDartPoints(pendingDarts)
+    : player.primaryScore
+  const showDartSlotsRow = visitDarts.showSlots || reserveVisitDartSlotsSpace
+  // Sibling forced the row open: keep any retained darts, otherwise show this
+  // player's checkout path so both panels have real slot content.
+  const suggestCheckout =
+    visitDarts.suggestCheckout ||
+    (reserveVisitDartSlotsSpace && !visitDarts.showSlots && checkoutRules !== null)
 
   return (
     <Box
@@ -240,9 +280,10 @@ export const PlayerScorePanel = ({
       bg={player.isActive ? 'whiteAlpha.100' : 'whiteAlpha.50'}
       minW={0}
       w="full"
+      h="full"
       gridColumn={isSolo ? '1 / -1' : undefined}
     >
-      <Stack gap={3}>
+      <Stack gap={6} h="full">
         <PlayerScorePanelHeader
           player={player}
           panelAlign={panelAlign}
@@ -252,7 +293,7 @@ export const PlayerScorePanel = ({
           isLegStarter={isLegStarter}
         />
         <Heading
-          size="5xl"
+          size="7xl"
           color="white"
           fontFamily="Archivo Black, sans-serif"
           lineHeight="1"
@@ -260,20 +301,31 @@ export const PlayerScorePanel = ({
         >
           {player.primaryDisplay ?? player.primaryScore}
         </Heading>
-        {scoreMetrics !== undefined && scoreMetrics.length > 0 && (
-          <ScoreMetricRow metrics={scoreMetrics} />
+        {mode !== undefined && (
+          <CompactVisitHistoryRow
+            mode={mode}
+            visits={visits}
+            playerId={player.playerId}
+            currentLeg={currentLeg}
+            config={config}
+            pendingDarts={player.isActive ? pendingDarts : []}
+            includePending={player.isActive}
+            showWaitingVisit={waitingPlayerId === player.playerId}
+          />
         )}
-        {checkoutPathLabel !== null && (
-          <Text
-            color="whiteAlpha.800"
-            fontFamily="Archivo Black, sans-serif"
-            fontSize="lg"
-            lineHeight="1"
-            textAlign="center"
-            aria-label={`Checkout ${checkoutPathLabel}`}
-          >
-            {checkoutPathLabel}
-          </Text>
+        {showDartSlotsRow && (
+          <VisitDartSlots
+            pendingDarts={visitDarts.darts}
+            config={suggestCheckout ? checkoutRules : null}
+            scoreBeforeVisit={scoreBeforeVisit}
+            compact
+            suggestCheckout={suggestCheckout}
+          />
+        )}
+        {scoreMetrics !== undefined && scoreMetrics.length > 0 && (
+          <Box mt="auto">
+            <ScoreMetricRow metrics={scoreMetrics} variant={isSolo ? 'centered' : 'table'} />
+          </Box>
         )}
       </Stack>
     </Box>
@@ -290,8 +342,15 @@ export interface PlayerScorePanelsProps {
   challengeLegStatuses?: ChallengeLegStatus[]
   challengeScoreDetails?: ChallengeScoreDetails
   legStartingPlayerIndex?: number
-  checkoutRules?: CheckoutRules | null
   matchCheckoutByPlayer?: Record<string, DoubleCheckoutStats>
+  mode?: GameModeId
+  visits?: Visit[]
+  config?: GameConfig
+  pendingDarts?: DartThrow[]
+  waitingPlayerId?: string | null
+  showVisitDartSlots?: boolean
+  hideVisitDartSlots?: boolean
+  checkoutRules?: CheckoutRules | null
 }
 
 export const PlayerScorePanels = ({
@@ -303,15 +362,40 @@ export const PlayerScorePanels = ({
   challengeLegStatuses,
   challengeScoreDetails,
   legStartingPlayerIndex,
-  checkoutRules = null,
   matchCheckoutByPlayer,
+  mode,
+  visits = [],
+  config,
+  pendingDarts = [],
+  waitingPlayerId = null,
+  showVisitDartSlots = false,
+  hideVisitDartSlots = false,
+  checkoutRules = null,
 }: PlayerScorePanelsProps) => {
   const isSolo = players.length === 1
   const showLegDots =
     legsToWin !== undefined && legWins !== undefined && challengeLegStatuses === undefined
+  const reserveVisitDartSlotsSpace =
+    !isSolo &&
+    showVisitDartSlots &&
+    players.some(
+      (player) =>
+        resolvePlayerVisitDarts({
+          isActive: player.isActive,
+          pendingDarts,
+          visits,
+          playerId: player.playerId,
+          currentLeg,
+          hideVisitDartSlots,
+        }).showSlots,
+    )
 
   return (
-    <Grid templateColumns={isSolo ? 'minmax(0, 1fr)' : 'repeat(2, minmax(0, 1fr))'} gap={3}>
+    <Grid
+      templateColumns={isSolo ? 'minmax(0, 1fr)' : 'repeat(2, minmax(0, 1fr))'}
+      gap={3}
+      alignItems="stretch"
+    >
       {players.map((player, index) => {
         const averages = legAndMatchAverages[player.playerId] ?? { leg: null, match: null }
 
@@ -329,8 +413,16 @@ export const PlayerScorePanels = ({
             challengeLegStatuses={challengeLegStatuses}
             challengeScoreDetails={challengeScoreDetails}
             isLegStarter={!isSolo && legStartingPlayerIndex === index}
-            checkoutRules={checkoutRules}
             matchCheckout={matchCheckoutByPlayer?.[player.playerId]}
+            mode={mode}
+            visits={visits}
+            config={config}
+            pendingDarts={pendingDarts}
+            waitingPlayerId={waitingPlayerId}
+            showVisitDartSlots={showVisitDartSlots}
+            hideVisitDartSlots={hideVisitDartSlots}
+            checkoutRules={checkoutRules}
+            reserveVisitDartSlotsSpace={reserveVisitDartSlotsSpace}
           />
         )
       })}

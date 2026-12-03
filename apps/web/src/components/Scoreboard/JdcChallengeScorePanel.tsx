@@ -7,16 +7,27 @@ import {
   JDC_CHALLENGE_GRADE_BANDS,
   getJdcChallengeGradeBand,
 } from '@open-dart/game/jdcChallenge/jdcChallengeRules'
+import type { DartThrow } from '@open-dart/game/types/dart'
+import { GameModeId } from '@open-dart/game/types/gameMode'
+import type { GameConfig } from '@open-dart/game/types/gameMode'
 import type { JdcChallengeGrade } from '@open-dart/game/types/jdcChallenge'
+import type { Visit } from '@open-dart/game/types/visit'
 import {
   JDC_CHALLENGE_GRADE_COLORS,
   JDC_CHALLENGE_GRADE_TEXT_COLORS,
 } from '../../lib/jdcChallenge/jdcChallengeGradeColors'
+import { CompactVisitHistoryRow } from './CompactVisitHistoryRow'
 
 export interface JdcChallengeScorePanelProps {
   stats: JdcChallengeLiveStats
   metrics: JdcChallengeLiveScoreMetric[]
   isActive?: boolean
+  playerId: string
+  visits?: Visit[]
+  pendingDarts?: DartThrow[]
+  currentLeg?: number
+  config?: GameConfig
+  waitingPlayerId?: string | null
 }
 
 const PROGRESS_CEILING = 1400
@@ -33,6 +44,12 @@ export const JdcChallengeScorePanel = ({
   stats,
   metrics,
   isActive = true,
+  playerId,
+  visits = [],
+  pendingDarts = [],
+  currentLeg,
+  config,
+  waitingPlayerId = null,
 }: JdcChallengeScorePanelProps) => {
   const currentFill = gradeFillRatio(stats.score, stats.grade)
   const currentRank = JDC_CHALLENGE_GRADE_BANDS.findIndex((band) => band.grade === stats.grade)
@@ -73,6 +90,17 @@ export const JdcChallengeScorePanel = ({
             {stats.score}
           </Text>
         </Flex>
+
+        <CompactVisitHistoryRow
+          mode={GameModeId.JdcChallenge}
+          visits={visits}
+          playerId={playerId}
+          currentLeg={currentLeg}
+          config={config}
+          pendingDarts={pendingDarts}
+          includePending
+          showWaitingVisit={waitingPlayerId === playerId}
+        />
 
         <Flex h="10px" borderRadius="full" overflow="hidden" gap="1px" bg="blackAlpha.400">
           {JDC_CHALLENGE_GRADE_BANDS.map((band, index) => {

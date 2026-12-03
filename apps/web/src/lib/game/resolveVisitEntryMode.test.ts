@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { SingleDartScoringMode } from '../../types/settings'
 import { VisitInputMode } from '@open-dart/game/types/visit'
-import { resolveVisitEntryMode } from './resolveVisitEntryMode'
+import { resolveVisitEntryMode, shouldHideVisitDartSlots } from './resolveVisitEntryMode'
 
 describe('resolveVisitEntryMode', () => {
   it('always uses per-dart when setting is Always', () => {
@@ -28,5 +28,22 @@ describe('resolveVisitEntryMode', () => {
     expect(resolveVisitEntryMode(SingleDartScoringMode.Always, 40, VisitInputMode.VisitScore)).toBe(
       VisitInputMode.VisitScore,
     )
+  })
+})
+
+describe('shouldHideVisitDartSlots', () => {
+  it('hides empty visit-score slots above the finishing range', () => {
+    expect(shouldHideVisitDartSlots(VisitInputMode.VisitScore, 0, 171)).toBe(true)
+    expect(shouldHideVisitDartSlots(VisitInputMode.VisitScore, 0, 501)).toBe(true)
+  })
+
+  it('keeps slots visible in the finishing range for checkout paths', () => {
+    expect(shouldHideVisitDartSlots(VisitInputMode.VisitScore, 0, 170)).toBe(false)
+    expect(shouldHideVisitDartSlots(VisitInputMode.VisitScore, 0, 40)).toBe(false)
+  })
+
+  it('keeps slots visible for per-dart entry or once darts are pending', () => {
+    expect(shouldHideVisitDartSlots(VisitInputMode.PerDart, 0, 501)).toBe(false)
+    expect(shouldHideVisitDartSlots(VisitInputMode.VisitScore, 1, 501)).toBe(false)
   })
 })
