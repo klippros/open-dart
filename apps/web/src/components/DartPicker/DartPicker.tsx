@@ -3,7 +3,7 @@ import { useCallback, useState } from 'react'
 import { useDartKeyboard } from '../../hooks/useDartKeyboard'
 import { createDartKeyboardInputState } from '../../lib/dartKeyboardInput'
 import type { ArmedMultiplier } from '../../lib/dartKeyboardInput'
-import { scoreInputButtonHeight } from '../../layout'
+import { undoButtonHeight } from '../../layout'
 import { scoringActionTypeProps, scorePadTypeProps } from '../../scoringType'
 import { createDartThrow } from '@open-dart/game/dartScoring'
 import { DartMultiplier, DartSegmentType } from '@open-dart/game/types/dart'
@@ -131,7 +131,7 @@ export const DartPicker = ({
       <Grid flexShrink={0} templateColumns="repeat(3, 1fr)" gap={2}>
         <PressScaleButton
           variant="cta"
-          h={scoreInputButtonHeight}
+          h="15"
           {...scorePadTypeProps}
           disabled={inputDisabled}
           onClick={recordBull}
@@ -141,7 +141,7 @@ export const DartPicker = ({
         </PressScaleButton>
         <PressScaleButton
           variant="cta"
-          h={scoreInputButtonHeight}
+          h="15"
           {...scorePadTypeProps}
           disabled={inputDisabled}
           onClick={recordOuterBull}
@@ -153,7 +153,7 @@ export const DartPicker = ({
         </PressScaleButton>
         <PressScaleButton
           variant="cta"
-          h={scoreInputButtonHeight}
+          h="15"
           {...scorePadTypeProps}
           disabled={inputDisabled}
           onClick={recordMiss}
@@ -166,7 +166,7 @@ export const DartPicker = ({
       <PressScaleButton
         flexShrink={0}
         variant="cta"
-        h={scoreInputButtonHeight}
+        h={undoButtonHeight}
         {...scoringActionTypeProps}
         disabled={undoDisabled}
         onClick={onUndo}

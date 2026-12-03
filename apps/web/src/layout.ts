@@ -12,7 +12,4 @@ export const toolbarControlSize = '44px' as const
  */
 export const profileNameHeight = '2rem' as const
 
-/** Taller than default Chakra Button md (h="10") for easier tap targets. */
-export const scoreInputButtonHeight = '20' as const
-
 export const undoButtonHeight = '10' as const

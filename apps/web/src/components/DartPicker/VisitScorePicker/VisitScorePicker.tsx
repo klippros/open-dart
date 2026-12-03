@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Grid, Input, Stack } from '@chakra-ui/react'
-import { scoreInputButtonHeight, undoButtonHeight } from '../../../layout'
+import { undoButtonHeight } from '../../../layout'
 import { scorePadTypeProps, scoringActionTypeProps } from '../../../scoringType'
 import { PressScaleButton } from '../../PressScaleButton/PressScaleButton'
 import {
@@ -143,7 +143,7 @@ export const VisitScorePicker = ({
         {...scorePadTypeProps}
         fontSize="4xl"
         _placeholder={{ fontSize: '4xl' }}
-        h={scoreInputButtonHeight}
+        h="20"
         readOnly
         inputMode="numeric"
         aria-label="Visit score"
