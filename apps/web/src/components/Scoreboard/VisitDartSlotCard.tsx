@@ -108,7 +108,13 @@ export const VisitDartSlotCard = ({
   const slotContent = (
     <>
       {showArrow ? <ArrowMark /> : null}
-      <Text mt={showArrow ? 2 : 0} color={labelColor} {...scorePadTypeProps} whiteSpace="pre-line">
+      <Text
+        mt={showArrow ? 2 : 0}
+        color={labelColor}
+        {...scorePadTypeProps}
+        fontSize="lg"
+        whiteSpace="pre-line"
+      >
         {label ?? '—'}
       </Text>
     </>
