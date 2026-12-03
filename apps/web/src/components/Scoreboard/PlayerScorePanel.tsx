@@ -54,8 +54,6 @@ export interface PlayerScorePanelProps {
   showVisitDartSlots?: boolean
   hideVisitDartSlots?: boolean
   checkoutRules?: CheckoutRules | null
-  /** Keep visit-history row height aligned with the sibling panel. */
-  reserveVisitHistorySpace?: boolean
   /** When a sibling shows dart slots, show them here too (no invisible placeholder). */
   reserveVisitDartSlotsSpace?: boolean
 }
@@ -242,7 +240,6 @@ export const PlayerScorePanel = ({
   showVisitDartSlots = false,
   hideVisitDartSlots = false,
   checkoutRules = null,
-  reserveVisitHistorySpace = false,
   reserveVisitDartSlotsSpace = false,
 }: PlayerScorePanelProps) => {
   const scoreMetrics = resolveScoreMetrics({
@@ -312,10 +309,8 @@ export const PlayerScorePanel = ({
             currentLeg={currentLeg}
             config={config}
             pendingDarts={player.isActive ? pendingDarts : []}
-            aroundTheClockTargetIndex={player.aroundTheClockTargetIndex}
             includePending={player.isActive}
             showWaitingVisit={waitingPlayerId === player.playerId}
-            reserveSpace={reserveVisitHistorySpace}
           />
         )}
         {showDartSlotsRow && (
@@ -380,7 +375,6 @@ export const PlayerScorePanels = ({
   const isSolo = players.length === 1
   const showLegDots =
     legsToWin !== undefined && legWins !== undefined && challengeLegStatuses === undefined
-  const reserveVisitHistorySpace = !isSolo && mode !== undefined
   const reserveVisitDartSlotsSpace =
     !isSolo &&
     showVisitDartSlots &&
@@ -428,7 +422,6 @@ export const PlayerScorePanels = ({
             showVisitDartSlots={showVisitDartSlots}
             hideVisitDartSlots={hideVisitDartSlots}
             checkoutRules={checkoutRules}
-            reserveVisitHistorySpace={reserveVisitHistorySpace}
             reserveVisitDartSlotsSpace={reserveVisitDartSlotsSpace}
           />
         )

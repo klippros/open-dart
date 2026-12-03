@@ -177,7 +177,6 @@ describe('getCompactVisitHistoryCards', () => {
       playerId: 'p1',
       visits: [committed],
       config,
-      aroundTheClockTargetIndex: 2,
     })
 
     expect(withoutPending.map((card) => card.smallPrint)).toEqual(['1', '2'])
@@ -189,13 +188,30 @@ describe('getCompactVisitHistoryCards', () => {
       playerId: 'p1',
       visits: [committed],
       config,
-      aroundTheClockTargetIndex: 2,
       includePending: true,
       pendingDarts: [numberDart(3, DartMultiplier.Single)],
     })
 
     expect(withPending.map((card) => card.smallPrint)).toEqual(['1', '2', '3'])
     expect(withPending.at(-1)?.body).toBe('1')
+  })
+
+  it('shows ATC pending hits even when the live scoreboard target already advanced', () => {
+    const config = { finishOnBull: true, aimMode: AroundTheClockAimMode.Any }
+
+    // After dart 1 hits target 1, applyDart advances the live index to 1. Pending
+    // cards must still start from the committed index (0), not that live value.
+    const cards = getCompactVisitHistoryCards({
+      mode: GameModeId.AroundTheClock,
+      playerId: 'p1',
+      visits: [],
+      config,
+      includePending: true,
+      pendingDarts: [numberDart(1, DartMultiplier.Single), numberDart(2, DartMultiplier.Single)],
+    })
+
+    expect(cards.map((card) => card.smallPrint)).toEqual(['1', '2'])
+    expect(cards.map((card) => card.body)).toEqual(['1', '1'])
   })
 
   it('shows Hunter advances and Bull Run hit counts without color', () => {

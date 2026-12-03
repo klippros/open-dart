@@ -232,7 +232,6 @@ export const HunterBoardPanel = ({
               pendingDarts={player.isActive ? pendingDarts : []}
               includePending={player.isActive}
               showWaitingVisit={waitingPlayerId === player.playerId}
-              reserveSpace={multiPlayer}
               align={multiPlayer ? (index === 0 ? 'start' : 'end') : 'center'}
             />
           </Box>

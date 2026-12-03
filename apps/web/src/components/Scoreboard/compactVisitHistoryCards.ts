@@ -75,8 +75,6 @@ export interface GetCompactVisitHistoryCardsArgs {
   currentLeg?: number
   config?: GameConfig
   pendingDarts?: DartThrow[]
-  /** Current ATC target index for the player (needed for live pending cards). */
-  aroundTheClockTargetIndex?: number
   /** When true, fold active pending darts into live (sub-visit) cards. */
   includePending?: boolean
 }
@@ -293,7 +291,6 @@ const cardsFromAroundTheClock = ({
   currentLeg,
   config,
   pendingDarts,
-  aroundTheClockTargetIndex,
   includePending,
 }: GetCompactVisitHistoryCardsArgs): CompactVisitCard[] => {
   if (config === undefined || !isAroundTheClockConfig(Mode.AroundTheClock, config)) {
@@ -302,6 +299,9 @@ const cardsFromAroundTheClock = ({
 
   const { aimMode } = getAroundTheClockConfig(config)
   const playerVisits = playerLegVisits(visits, playerId, currentLeg)
+  // Scoreboard preview already advances aroundTheClockTargetIndex via applyDart,
+  // so pending cards must start from the last committed target, not the live one.
+  const committedTargetIndex = playerVisits.at(-1)?.scoreAfter ?? 0
   const withPending =
     includePending === true && pendingDarts !== undefined && pendingDarts.length > 0
       ? [
@@ -311,8 +311,8 @@ const cardsFromAroundTheClock = ({
             playerId,
             darts: pendingDarts,
             visitScore: 0,
-            scoreBefore: aroundTheClockTargetIndex ?? 0,
-            scoreAfter: aroundTheClockTargetIndex ?? 0,
+            scoreBefore: committedTargetIndex,
+            scoreAfter: committedTargetIndex,
             bust: false,
             checkout: false,
           } satisfies Visit,

@@ -22,11 +22,8 @@ export interface CompactVisitHistoryRowProps {
   currentLeg?: number
   config?: GameConfig
   pendingDarts?: DartThrow[]
-  aroundTheClockTargetIndex?: number
   includePending?: boolean
   showWaitingVisit?: boolean
-  /** Keep row height even when this player has no cards yet (two-player alignment). */
-  reserveSpace?: boolean
   /**
    * Band placement on a shared score surface: center (default), or hug the
    * left/right side for multi-player boards like Hunter.
@@ -53,10 +50,8 @@ export const CompactVisitHistoryRow = ({
   currentLeg,
   config,
   pendingDarts,
-  aroundTheClockTargetIndex,
   includePending = false,
   showWaitingVisit = false,
-  reserveSpace = false,
   align = 'center',
 }: CompactVisitHistoryRowProps) => {
   const cards = getCompactVisitHistoryCards({
@@ -66,7 +61,6 @@ export const CompactVisitHistoryRow = ({
     currentLeg,
     config,
     pendingDarts,
-    aroundTheClockTargetIndex,
     includePending,
   })
   const viewportRef = useRef<HTMLDivElement>(null)
@@ -101,10 +95,7 @@ export const CompactVisitHistoryRow = ({
     }
   }, [isEmpty, cards.length, showWaitingVisit])
 
-  if (isEmpty && !reserveSpace) {
-    return null
-  }
-
+  // Keep the row height before the first card so the score card doesn't jump.
   if (isEmpty) {
     return (
       <Box
