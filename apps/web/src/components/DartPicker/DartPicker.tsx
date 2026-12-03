@@ -131,7 +131,7 @@ export const DartPicker = ({
       <Grid flexShrink={0} templateColumns="repeat(3, 1fr)" gap={2}>
         <PressScaleButton
           variant="cta"
-          h="15"
+          h="20"
           {...scorePadTypeProps}
           disabled={inputDisabled}
           onClick={recordBull}
@@ -141,7 +141,7 @@ export const DartPicker = ({
         </PressScaleButton>
         <PressScaleButton
           variant="cta"
-          h="15"
+          h="20"
           {...scorePadTypeProps}
           disabled={inputDisabled}
           onClick={recordOuterBull}
@@ -153,7 +153,7 @@ export const DartPicker = ({
         </PressScaleButton>
         <PressScaleButton
           variant="cta"
-          h="15"
+          h="20"
           {...scorePadTypeProps}
           disabled={inputDisabled}
           onClick={recordMiss}
