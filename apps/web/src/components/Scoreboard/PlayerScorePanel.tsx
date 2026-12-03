@@ -7,6 +7,7 @@ import type { CheckoutRules } from '@open-dart/game/types/checkout'
 import type { DartThrow } from '@open-dart/game/types/dart'
 import type { GameConfig, GameModeId } from '@open-dart/game/types/gameMode'
 import type { Visit } from '@open-dart/game/types/visit'
+import type { SyncTurnTimer } from '../../lib/matchServer/syncTurnTimer'
 import { LegStarterIcon } from '../LegStarterIcon/LegStarterIcon'
 import { TruncatedName } from '../TruncatedName/TruncatedName'
 import { ChallengeLegDots } from './ChallengeLegDots'
@@ -17,6 +18,7 @@ import { resolvePlayerVisitDarts } from './resolvePlayerVisitDarts'
 import { ScoreMetricRow } from './ScoreMetricRow'
 import type { ChallengeScoreDetails, ScoreMetric } from './scoreMetrics'
 import { buildAverageScoreMetrics, scoreMetricsFromSecondaryLabel } from './scoreMetrics'
+import { TurnTimerOutline } from './TurnTimerOutline'
 import { VisitDartSlots } from './VisitDartSlots'
 
 export type PlayerScorePanelAlign = 'left' | 'right' | 'solo'
@@ -56,6 +58,7 @@ export interface PlayerScorePanelProps {
   checkoutRules?: CheckoutRules | null
   /** When a sibling shows dart slots, show them here too (no invisible placeholder). */
   reserveVisitDartSlotsSpace?: boolean
+  turnTimer?: Pick<SyncTurnTimer, 'anchorMs' | 'durationMs'> | null
 }
 
 const resolveScoreMetrics = ({
@@ -241,6 +244,7 @@ export const PlayerScorePanel = ({
   hideVisitDartSlots = false,
   checkoutRules = null,
   reserveVisitDartSlotsSpace = false,
+  turnTimer = null,
 }: PlayerScorePanelProps) => {
   const scoreMetrics = resolveScoreMetrics({
     player,
@@ -272,6 +276,7 @@ export const PlayerScorePanel = ({
 
   return (
     <Box
+      position="relative"
       px={5}
       py={4}
       borderRadius="16px"
@@ -283,6 +288,13 @@ export const PlayerScorePanel = ({
       h="full"
       gridColumn={isSolo ? '1 / -1' : undefined}
     >
+      {turnTimer !== null && (
+        <TurnTimerOutline
+          key={`${turnTimer.anchorMs}-${turnTimer.durationMs}`}
+          anchorMs={turnTimer.anchorMs}
+          durationMs={turnTimer.durationMs}
+        />
+      )}
       <Stack gap={6} h="full">
         <PlayerScorePanelHeader
           player={player}
@@ -351,6 +363,7 @@ export interface PlayerScorePanelsProps {
   showVisitDartSlots?: boolean
   hideVisitDartSlots?: boolean
   checkoutRules?: CheckoutRules | null
+  turnTimer?: SyncTurnTimer | null
 }
 
 export const PlayerScorePanels = ({
@@ -371,6 +384,7 @@ export const PlayerScorePanels = ({
   showVisitDartSlots = false,
   hideVisitDartSlots = false,
   checkoutRules = null,
+  turnTimer = null,
 }: PlayerScorePanelsProps) => {
   const isSolo = players.length === 1
   const showLegDots =
@@ -423,6 +437,9 @@ export const PlayerScorePanels = ({
             hideVisitDartSlots={hideVisitDartSlots}
             checkoutRules={checkoutRules}
             reserveVisitDartSlotsSpace={reserveVisitDartSlotsSpace}
+            turnTimer={
+              turnTimer !== null && turnTimer.playerId === player.playerId ? turnTimer : null
+            }
           />
         )
       })}

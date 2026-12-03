@@ -61,6 +61,7 @@ import {
 } from '../../lib/matchServer/onlineVisitCorrection'
 import { supportsOnlineAsyncPlay } from '@open-dart/game/game/onlineMatchSetup'
 import { canStartAsyncFromInactivity } from '../../lib/matchServer/startAsyncEligibility'
+import { resolveSyncTurnTimer } from '../../lib/matchServer/syncTurnTimer'
 import { DeadlineKind, MatchCommandName, MatchStatus, PlayMode } from '../../lib/matchServer/types'
 import type { MatchCommand, PublicMatchState } from '../../lib/matchServer/types'
 import { isVoiceInputSupportedForMode } from '../../lib/voice/voiceModeSupport'
@@ -979,6 +980,16 @@ export const OnlineMatchPlayBoard = ({
     (player) => player.isActive,
   )?.primaryScore
 
+  const syncTurnTimer = resolveSyncTurnTimer({
+    status: state.status,
+    playMode: state.playMode,
+    mode: state.mode,
+    pendingFinalization: state.pendingFinalization,
+    activePlayerId: state.activePlayerId,
+    startedAt: state.startedAt,
+    players: state.players,
+  })
+
   const scoreboard = (
     <Scoreboard
       mode={scoreboardController.session.mode}
@@ -994,6 +1005,7 @@ export const OnlineMatchPlayBoard = ({
         activeCheckoutTarget,
       )}
       waitingPlayerId={waitingPlayerId}
+      turnTimer={syncTurnTimer}
     />
   )
 
