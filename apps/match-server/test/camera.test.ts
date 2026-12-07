@@ -99,14 +99,49 @@ describe('camera signaling', () => {
     aliceInbox.messages.length = 0
     bobInbox.messages.length = 0
 
-    alice.send(camera(CameraMessageKind.WebrtcOffer, { targetUserId: otherUserId, sdp: 'v=0' }))
+    bob.send(
+      camera(CameraMessageKind.WebrtcOffer, {
+        targetUserId: creatorUserId,
+        watcherUserId: otherUserId,
+        sdp: 'v=0',
+      }),
+    )
     await settle()
 
-    const offers = ofKind(bobInbox, CameraMessageKind.WebrtcOffer)
+    const offers = ofKind(aliceInbox, CameraMessageKind.WebrtcOffer)
     expect(offers).toHaveLength(1)
-    expect(offers[0]).toMatchObject({ fromUserId: creatorUserId, sdp: 'v=0' })
-    expect(ofKind(aliceInbox, CameraMessageKind.WebrtcOffer)).toHaveLength(0)
-    expect(bobInbox.messages.filter((message) => message.type === 'state')).toHaveLength(0)
+    expect(offers[0]).toMatchObject({
+      fromUserId: otherUserId,
+      watcherUserId: otherUserId,
+      sdp: 'v=0',
+    })
+    expect(ofKind(bobInbox, CameraMessageKind.WebrtcOffer)).toHaveLength(0)
+    expect(aliceInbox.messages.filter((message) => message.type === 'state')).toHaveLength(0)
+  })
+
+  it('rejects signaling with a mismatched watcherUserId', async () => {
+    const { stub } = await startActiveMatch()
+    const alice = await openMatchSocket(stub, creatorUserId)
+    const bob = await openMatchSocket(stub, otherUserId)
+    const bobInbox = collect(bob)
+
+    alice.send(camera(CameraMessageKind.AnnounceConfirmed, { cameraId: 'cam-a' }))
+    await settle()
+    bob.send(camera(CameraMessageKind.WatchStart))
+    await settle()
+    bobInbox.messages.length = 0
+
+    bob.send(
+      camera(CameraMessageKind.WebrtcOffer, {
+        targetUserId: creatorUserId,
+        watcherUserId: creatorUserId,
+        sdp: 'v=0',
+      }),
+    )
+    await settle()
+
+    expect(bobInbox.messages.some((message) => message.type === 'error')).toBe(true)
+    expect(ofKind(bobInbox, CameraMessageKind.WebrtcOffer)).toHaveLength(0)
   })
 
   it('rejects signaling without an agreed viewer', async () => {
@@ -117,11 +152,17 @@ describe('camera signaling', () => {
     const bobInbox = collect(bob)
 
     alice.send(camera(CameraMessageKind.AnnounceConfirmed, { cameraId: 'cam-a' }))
-    alice.send(camera(CameraMessageKind.WebrtcOffer, { targetUserId: otherUserId, sdp: 'v=0' }))
+    bob.send(
+      camera(CameraMessageKind.WebrtcOffer, {
+        targetUserId: creatorUserId,
+        watcherUserId: otherUserId,
+        sdp: 'v=0',
+      }),
+    )
     await settle()
 
-    expect(aliceInbox.messages.some((message) => message.type === 'error')).toBe(true)
-    expect(ofKind(bobInbox, CameraMessageKind.WebrtcOffer)).toHaveLength(0)
+    expect(bobInbox.messages.some((message) => message.type === 'error')).toBe(true)
+    expect(ofKind(aliceInbox, CameraMessageKind.WebrtcOffer)).toHaveLength(0)
   })
 
   it('viewer stop clears consent', async () => {
@@ -146,11 +187,65 @@ describe('camera signaling', () => {
     )
     expect(ofKind(aliceInbox, CameraMessageKind.WatchStop)).toHaveLength(1)
 
-    bob.send(camera(CameraMessageKind.WebrtcAnswer, { targetUserId: creatorUserId, sdp: 'x' }))
+    bob.send(
+      camera(CameraMessageKind.WebrtcAnswer, {
+        targetUserId: creatorUserId,
+        watcherUserId: otherUserId,
+        sdp: 'x',
+      }),
+    )
     await settle()
     expect(
       aliceInbox.messages.filter((message) => message.kind === CameraMessageKind.WebrtcAnswer),
     ).toHaveLength(0)
+  })
+
+  it('publisher player disconnect clears camera and notifies the opponent', async () => {
+    const { stub } = await startActiveMatch()
+    const alice = await openMatchSocket(stub, creatorUserId)
+    const bob = await openMatchSocket(stub, otherUserId)
+    const bobInbox = collect(bob)
+
+    alice.send(camera(CameraMessageKind.AnnounceConfirmed, { cameraId: 'cam-a' }))
+    await settle()
+    expect(ofKind(bobInbox, CameraMessageKind.Presence).length).toBeGreaterThan(0)
+    bobInbox.messages.length = 0
+
+    alice.close(1000, 'bye')
+    await settle()
+    await settle()
+
+    expect(ofKind(bobInbox, CameraMessageKind.CameraEnded).length).toBeGreaterThan(0)
+    const presence = ofKind(bobInbox, CameraMessageKind.Presence).at(-1)
+    expect(presence?.cameras).toEqual([])
+    expect((await cameraTables(stub)).cameras).toContainEqual(
+      expect.objectContaining({ user_id: creatorUserId, confirmed_camera_id: null }),
+    )
+  })
+
+  it('viewer player disconnect stops watching for the publisher', async () => {
+    const { stub } = await startActiveMatch()
+    const alice = await openMatchSocket(stub, creatorUserId)
+    const bob = await openMatchSocket(stub, otherUserId)
+    const aliceInbox = collect(alice)
+
+    alice.send(camera(CameraMessageKind.AnnounceConfirmed, { cameraId: 'cam-a' }))
+    await settle()
+    bob.send(camera(CameraMessageKind.WatchStart))
+    await settle()
+    expect((await cameraTables(stub)).cameras).toContainEqual(
+      expect.objectContaining({ user_id: otherUserId, viewer_watching_opponent: 1 }),
+    )
+    aliceInbox.messages.length = 0
+
+    bob.close(1000, 'bye')
+    await settle()
+    await settle()
+
+    expect(ofKind(aliceInbox, CameraMessageKind.WatchStop).length).toBeGreaterThan(0)
+    expect((await cameraTables(stub)).cameras).toContainEqual(
+      expect.objectContaining({ user_id: otherUserId, viewer_watching_opponent: 0 }),
+    )
   })
 
   it('terminal match status clears camera fields and notifies peers', async () => {

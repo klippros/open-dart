@@ -44,12 +44,16 @@ export type OutgoingCameraMessage =
       kind: CameraMessageKind.WebrtcOffer | CameraMessageKind.WebrtcAnswer
       targetUserId: string
       targetRole?: CameraSocketRole
+      /** User who clicked Watch / created the offer for this peer leg. */
+      watcherUserId: string
       sdp: string
     }
   | {
       kind: CameraMessageKind.WebrtcIce
       targetUserId: string
       targetRole?: CameraSocketRole
+      /** User who clicked Watch / created the offer for this peer leg. */
+      watcherUserId: string
       candidate: RTCIceCandidateInit
     }
 
@@ -63,12 +67,14 @@ export type IncomingCameraMessage =
       kind: CameraMessageKind.WebrtcOffer | CameraMessageKind.WebrtcAnswer
       fromUserId: string
       fromRole: CameraSocketRole
+      watcherUserId: string
       sdp: string
     }
   | {
       kind: CameraMessageKind.WebrtcIce
       fromUserId: string
       fromRole: CameraSocketRole
+      watcherUserId: string
       candidate: RTCIceCandidateInit | string
     }
   | {
@@ -165,7 +171,11 @@ export const parseIncomingCameraMessage = (raw: unknown): IncomingCameraMessage 
       }
     case 'webrtc_offer':
     case 'webrtc_answer':
-      if (typeof raw.fromUserId !== 'string' || typeof raw.sdp !== 'string') {
+      if (
+        typeof raw.fromUserId !== 'string' ||
+        typeof raw.sdp !== 'string' ||
+        typeof raw.watcherUserId !== 'string'
+      ) {
         return null
       }
       if (!isCameraSocketRole(raw.fromRole)) {
@@ -178,10 +188,15 @@ export const parseIncomingCameraMessage = (raw: unknown): IncomingCameraMessage 
             : CameraMessageKind.WebrtcAnswer,
         fromUserId: raw.fromUserId,
         fromRole: raw.fromRole,
+        watcherUserId: raw.watcherUserId,
         sdp: raw.sdp,
       }
     case 'webrtc_ice': {
-      if (typeof raw.fromUserId !== 'string' || !isCameraSocketRole(raw.fromRole)) {
+      if (
+        typeof raw.fromUserId !== 'string' ||
+        typeof raw.watcherUserId !== 'string' ||
+        !isCameraSocketRole(raw.fromRole)
+      ) {
         return null
       }
       if (typeof raw.candidate === 'string') {
@@ -189,6 +204,7 @@ export const parseIncomingCameraMessage = (raw: unknown): IncomingCameraMessage 
           kind: CameraMessageKind.WebrtcIce,
           fromUserId: raw.fromUserId,
           fromRole: raw.fromRole,
+          watcherUserId: raw.watcherUserId,
           candidate: raw.candidate,
         }
       }
@@ -199,6 +215,7 @@ export const parseIncomingCameraMessage = (raw: unknown): IncomingCameraMessage 
         kind: CameraMessageKind.WebrtcIce,
         fromUserId: raw.fromUserId,
         fromRole: raw.fromRole,
+        watcherUserId: raw.watcherUserId,
         candidate: {
           candidate:
             typeof raw.candidate.candidate === 'string' ? raw.candidate.candidate : undefined,

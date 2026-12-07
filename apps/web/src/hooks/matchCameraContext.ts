@@ -67,6 +67,8 @@ export interface MatchCameraSessionBinding {
   cameraSignalEpoch: number
   /** Drain queued camera signaling messages (offer/answer/ICE/presence). */
   takeCameraSignals: () => IncomingCameraMessage[]
+  /** False while the match WebSocket is connecting or reconnecting. */
+  matchSocketConnected: boolean
   matchActive: boolean
   playModeSynchronous: boolean
 }

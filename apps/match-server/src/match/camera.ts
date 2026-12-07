@@ -56,12 +56,14 @@ export type CameraMessage =
       kind: CameraMessageKind.WebrtcOffer | CameraMessageKind.WebrtcAnswer
       targetUserId: string
       targetRole: SocketRole | null
+      watcherUserId: string
       sdp: string
     }
   | {
       kind: CameraMessageKind.WebrtcIce
       targetUserId: string
       targetRole: SocketRole | null
+      watcherUserId: string
       candidate: unknown
     }
 
@@ -105,19 +107,25 @@ export const parseCameraMessage = (raw: Record<string, unknown>): CameraMessage 
       return { kind: CameraMessageKind.CreatePairing }
     case CameraMessageKind.WebrtcOffer:
     case CameraMessageKind.WebrtcAnswer: {
-      if (typeof raw.targetUserId !== 'string' || typeof raw.sdp !== 'string') {
+      if (
+        typeof raw.targetUserId !== 'string' ||
+        typeof raw.sdp !== 'string' ||
+        typeof raw.watcherUserId !== 'string'
+      ) {
         return null
       }
       return {
         kind: raw.kind,
         targetUserId: raw.targetUserId,
         targetRole: isSocketRole(raw.targetRole) ? raw.targetRole : null,
+        watcherUserId: raw.watcherUserId,
         sdp: raw.sdp,
       }
     }
     case CameraMessageKind.WebrtcIce: {
       if (
         typeof raw.targetUserId !== 'string' ||
+        typeof raw.watcherUserId !== 'string' ||
         (typeof raw.candidate !== 'string' && !isRecord(raw.candidate))
       ) {
         return null
@@ -126,6 +134,7 @@ export const parseCameraMessage = (raw: Record<string, unknown>): CameraMessage 
         kind: CameraMessageKind.WebrtcIce,
         targetUserId: raw.targetUserId,
         targetRole: isSocketRole(raw.targetRole) ? raw.targetRole : null,
+        watcherUserId: raw.watcherUserId,
         candidate: raw.candidate,
       }
     }

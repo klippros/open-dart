@@ -540,6 +540,9 @@ export class MatchObject extends DurableObject<Env> {
         (openSocket) => openSocket !== socket && readSocketUserId(openSocket) === userId,
       )
       this.setPlayerConnected(userId, stillConnected)
+      if (!stillConnected) {
+        this.handlePlayerSocketDisconnected(userId)
+      }
       await this.afterPersist()
     }
 
@@ -938,6 +941,38 @@ export class MatchObject extends DurableObject<Env> {
     this.clearConfirmedAndNotify(userId, CameraEndReason.CameraDisconnected)
   }
 
+  /**
+   * Last player socket for this user is gone (tab close, reload, network drop).
+   * Drop their camera announcement and watch consent so the opponent cannot keep
+   * a stale Watch button or frozen peer.
+   */
+  private handlePlayerSocketDisconnected(userId: string): void {
+    const sql = this.ctx.storage.sql
+    const hadConfirmedCamera = readConfirmedCameraId(sql, userId) !== null
+    const wasWatching = isViewerWatching(sql, userId)
+
+    if (hadConfirmedCamera) {
+      this.clearConfirmedAndNotify(userId, CameraEndReason.CameraDisconnected)
+    }
+
+    if (!wasWatching) {
+      return
+    }
+
+    const opponentId = this.opponentUserId(userId)
+    setViewerWatching(sql, userId, false)
+    if (opponentId !== null) {
+      broadcast(
+        this.socketsForUser(opponentId),
+        serializeCameraMessage(CameraMessageKind.WatchStop, { fromUserId: userId }),
+      )
+    }
+    // clearConfirmedAndNotify already broadcast Presence when a camera was cleared.
+    if (!hadConfirmedCamera) {
+      this.sendPresence(this.playerSockets())
+    }
+  }
+
   private clearConfirmedAndNotify(userId: string, reason: CameraEndReason): void {
     const sql = this.ctx.storage.sql
     const opponentId = this.opponentUserId(userId)
@@ -1113,12 +1148,16 @@ export class MatchObject extends DurableObject<Env> {
     }
 
     if (!isSamePlayerPreview) {
-      // Opponent path: one side must have agreed to watch, and the other must have a confirmed camera.
-      const senderWatching = isViewerWatching(sql, senderId)
-      const targetWatching = isViewerWatching(sql, targetId)
-      const publisherId = senderWatching ? targetId : targetWatching ? senderId : null
+      // Opponent path: watcherUserId identifies the watch leg; the other peer publishes.
+      const watcherId = message.watcherUserId
+      const publisherId =
+        watcherId === senderId ? targetId : watcherId === targetId ? senderId : null
 
-      if (publisherId === null || readConfirmedCameraId(sql, publisherId) === null) {
+      if (
+        publisherId === null ||
+        !isViewerWatching(sql, watcherId) ||
+        readConfirmedCameraId(sql, publisherId) === null
+      ) {
         this.sendCameraError(socket, CommandErrorCode.Conflict, 'No agreed camera session', id)
         return
       }
@@ -1152,8 +1191,8 @@ export class MatchObject extends DurableObject<Env> {
 
     const payload =
       message.kind === CameraMessageKind.WebrtcIce
-        ? { candidate: message.candidate }
-        : { sdp: message.sdp }
+        ? { candidate: message.candidate, watcherUserId: message.watcherUserId }
+        : { sdp: message.sdp, watcherUserId: message.watcherUserId }
 
     broadcast(
       targets,

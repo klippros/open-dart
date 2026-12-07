@@ -92,6 +92,7 @@ export interface OnlineMatchPlayBoardProps {
   sendCameraMessage: (message: OutgoingCameraMessage) => void
   cameraSignalEpoch: number
   takeCameraSignals: () => IncomingCameraMessage[]
+  matchSocketConnected: boolean
 }
 
 export const OnlineMatchPlayBoard = ({
@@ -103,6 +104,7 @@ export const OnlineMatchPlayBoard = ({
   sendCameraMessage,
   cameraSignalEpoch,
   takeCameraSignals,
+  matchSocketConnected,
 }: OnlineMatchPlayBoardProps) => {
   const { singleDartScoring } = useSettings()
   const setGameChrome = useSetGameChrome()
@@ -898,6 +900,7 @@ export const OnlineMatchPlayBoard = ({
       sendCameraMessage,
       cameraSignalEpoch,
       takeCameraSignals,
+      matchSocketConnected,
       matchActive: true,
       playModeSynchronous: !isAsync,
     })
@@ -912,6 +915,7 @@ export const OnlineMatchPlayBoard = ({
     controller,
     currentUserId,
     isAsync,
+    matchSocketConnected,
     opponent?.userId,
     sendCameraMessage,
     state.matchId,

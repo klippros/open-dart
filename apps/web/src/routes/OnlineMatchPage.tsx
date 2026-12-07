@@ -207,6 +207,7 @@ export const OnlineMatchPage = () => {
         sendCameraMessage={sendCameraMessage}
         cameraSignalEpoch={cameraSignalEpoch}
         takeCameraSignals={takeCameraSignals}
+        matchSocketConnected={status === OnlineMatchConnectionStatus.Connected}
       />
     </>
   )
