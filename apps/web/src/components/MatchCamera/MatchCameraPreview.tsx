@@ -1,15 +1,17 @@
-import { Box } from '@chakra-ui/react'
+import { Box, Button, Stack, Text } from '@chakra-ui/react'
 import { useEffect, useRef } from 'react'
-import type { RefObject } from 'react'
+import type { ReactNode, RefObject } from 'react'
 
 export interface MatchCameraPreviewProps {
   /** Unused for display; crop canvas is internal. Kept for call-site compatibility. */
   canvasRef?: RefObject<HTMLCanvasElement | null>
   stream: MediaStream | null
+  /** Drawn over the video (e.g. awaken control while transmit is paused). */
+  overlay?: ReactNode
 }
 
-/** Local 1:1 crop preview — only shown inside camera settings. */
-export const MatchCameraPreview = ({ stream }: MatchCameraPreviewProps) => {
+/** Local 1:1 crop preview — settings menu and in-match pause PiP. */
+export const MatchCameraPreview = ({ stream, overlay = null }: MatchCameraPreviewProps) => {
   const videoRef = useRef<HTMLVideoElement | null>(null)
 
   useEffect(() => {
@@ -24,7 +26,7 @@ export const MatchCameraPreview = ({ stream }: MatchCameraPreviewProps) => {
         try {
           await video.play()
         } catch {
-          // ignore autoplay failure inside settings
+          // ignore autoplay failure
         }
       })()
     }
@@ -70,6 +72,33 @@ export const MatchCameraPreview = ({ stream }: MatchCameraPreviewProps) => {
           No preview
         </Box>
       ) : null}
+      {overlay}
     </Box>
   )
 }
+
+export interface TransmitPausedOverlayProps {
+  onAwaken: () => void
+}
+
+/** Full-bleed pause notice + awaken control over a local camera preview. */
+export const TransmitPausedOverlay = ({ onAwaken }: TransmitPausedOverlayProps) => (
+  <Box
+    position="absolute"
+    inset={0}
+    display="flex"
+    alignItems="center"
+    justifyContent="center"
+    px={3}
+    bg="blackAlpha.700"
+  >
+    <Stack gap={2} align="center" textAlign="center" maxW="16rem">
+      <Text fontSize="sm" color="whiteAlpha.900" lineHeight="1.4">
+        Live feed paused for this visit
+      </Text>
+      <Button colorPalette="blue" size="sm" onClick={onAwaken}>
+        Awaken camera
+      </Button>
+    </Stack>
+  </Box>
+)

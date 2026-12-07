@@ -1,4 +1,4 @@
-import { Box, IconButton, Spinner, Stack } from '@chakra-ui/react'
+import { Box, IconButton, Spinner, Stack, Text } from '@chakra-ui/react'
 import { faXmark } from '@fortawesome/free-solid-svg-icons'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { useEffect, useRef, useState } from 'react'
@@ -10,6 +10,8 @@ export interface OpponentCameraViewProps {
   stream: MediaStream | null
   /** Hard failure text (shown in red). */
   statusMessage?: string | null
+  /** Opponent paused outbound after the inactivity timer for this visit. */
+  inactivityPaused?: boolean
   undoDisabled: boolean
   onUndo: () => void
   onStopWatching: () => void
@@ -19,6 +21,7 @@ export interface OpponentCameraViewProps {
 export const OpponentCameraView = ({
   stream,
   statusMessage = null,
+  inactivityPaused = false,
   undoDisabled,
   onUndo,
   onStopWatching,
@@ -81,7 +84,9 @@ export const OpponentCameraView = ({
     }
   }, [stream])
 
-  const showOverlay = stream === null || !remoteLive || statusMessage !== null
+  const connecting = stream === null || (!remoteLive && !inactivityPaused)
+  const showStatusOverlay = statusMessage !== null || connecting
+  const showInactivityOverlay = inactivityPaused && statusMessage === null && stream !== null
 
   return (
     <Stack gap={3} h="full" minH={0}>
@@ -115,9 +120,10 @@ export const OpponentCameraView = ({
               height: '100%',
               objectFit: 'cover',
               display: 'block',
+              filter: showInactivityOverlay ? 'grayscale(1) brightness(0.55)' : undefined,
             }}
           />
-          {showOverlay ? (
+          {showStatusOverlay ? (
             <Box
               position="absolute"
               inset={0}
@@ -140,6 +146,24 @@ export const OpponentCameraView = ({
                   aria-label="Connecting"
                 />
               )}
+            </Box>
+          ) : null}
+          {showInactivityOverlay ? (
+            <Box
+              position="absolute"
+              inset={0}
+              display="flex"
+              alignItems="center"
+              justifyContent="center"
+              px={5}
+              textAlign="center"
+              pointerEvents="none"
+              role="status"
+              bg="blackAlpha.450"
+            >
+              <Text fontSize="sm" color="whiteAlpha.900" lineHeight="1.45" maxW="16rem">
+                Feed paused for this visit. It resumes on their next turn.
+              </Text>
             </Box>
           ) : null}
           <IconButton

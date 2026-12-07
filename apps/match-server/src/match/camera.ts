@@ -11,6 +11,8 @@ export enum CameraMessageKind {
   ClearConfirmed = 'clear_confirmed',
   WatchStart = 'watch_start',
   WatchStop = 'watch_stop',
+  /** Publisher paused outbound after the inactivity timer (or resumed). */
+  TransmitPaused = 'transmit_paused',
   WebrtcOffer = 'webrtc_offer',
   WebrtcAnswer = 'webrtc_answer',
   WebrtcIce = 'webrtc_ice',
@@ -47,6 +49,7 @@ export type CameraMessage =
   | { kind: CameraMessageKind.ClearConfirmed }
   | { kind: CameraMessageKind.WatchStart }
   | { kind: CameraMessageKind.WatchStop }
+  | { kind: CameraMessageKind.TransmitPaused; paused: boolean }
   | {
       kind: CameraMessageKind.WebrtcOffer | CameraMessageKind.WebrtcAnswer
       targetUserId: string
@@ -98,6 +101,11 @@ export const parseCameraMessage = (raw: Record<string, unknown>): CameraMessage 
       return { kind: CameraMessageKind.WatchStart }
     case CameraMessageKind.WatchStop:
       return { kind: CameraMessageKind.WatchStop }
+    case CameraMessageKind.TransmitPaused:
+      if (typeof raw.paused !== 'boolean') {
+        return null
+      }
+      return { kind: CameraMessageKind.TransmitPaused, paused: raw.paused }
     case CameraMessageKind.WebrtcOffer:
     case CameraMessageKind.WebrtcAnswer: {
       if (

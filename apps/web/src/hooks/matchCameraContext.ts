@@ -24,13 +24,17 @@ export interface MatchCameraContextValue {
   pendingDeviceId: string | null
   setPendingDeviceId: (deviceId: string | null) => void
   confirmedSource: MatchCameraConfirmedSource | null
-  confirmPendingLocal: () => Promise<void>
+  confirmPendingLocal: () => Promise<boolean>
   /** Promote menu drafts (device/zoom) to the live outbound stream. */
   applyCameraDraft: () => Promise<void>
   clearConfirmed: () => void
-  /** True after 2 minutes of continuous outbound; Awaken or next turn resumes. */
+  /** True after continuous outbound hits the inactivity pause; Awaken or next turn resumes. */
   transmitPaused: boolean
   awakenTransmit: () => void
+  /** Opponent paused their outbound feed for this visit (viewer indication only). */
+  opponentTransmitPaused: boolean
+  /** Live cropped preview of the local outbound feed (also used while transmit-paused). */
+  livePreviewStream: MediaStream | null
   /** True when menu device/zoom drafts differ from the live confirmed settings. */
   draftDirty: boolean
   /** Draft zoom edited in the menu (not sent until Apply / Start). */

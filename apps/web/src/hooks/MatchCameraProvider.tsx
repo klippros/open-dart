@@ -86,6 +86,7 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
   const [transmitPaused, setTransmitPaused] = useState(false)
   const transmitPausedRef = useRef(false)
   transmitPausedRef.current = transmitPaused
+  const [opponentTransmitPaused, setOpponentTransmitPaused] = useState(false)
 
   const viewerPcRef = useRef<RTCPeerConnection | null>(null)
   const publisherPcRef = useRef<RTCPeerConnection | null>(null)
@@ -122,7 +123,7 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
   const selectingDraftLocal = pendingDeviceId !== null
   const draftMatchesLiveLocal = confirmedSource !== null && pendingDeviceId === confirmedSource.id
 
-  // Crop only while we would send (or the menu shows the live preview).
+  // Crop while sending, while paused (so the awaken overlay has a feed), or menu preview.
   const wouldSendWithoutTrack =
     confirmedSource !== null &&
     opponentWantsToWatch &&
@@ -131,8 +132,8 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
   const liveCropActive =
     liveStream !== null &&
     confirmedSource !== null &&
-    (wouldSendWithoutTrack || (isMenuOpen && draftMatchesLiveLocal))
-  const { croppedTrack } = useCroppedCameraTrack({
+    (wouldSendWithoutTrack || transmitPaused || (isMenuOpen && draftMatchesLiveLocal))
+  const { croppedTrack, previewStream: livePreviewStream } = useCroppedCameraTrack({
     sourceStream: liveStream,
     zoom: liveZoom,
     active: liveCropActive,
@@ -147,11 +148,15 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
         ? draftPreviewStream
         : null
     : null
-  const { canvasRef, previewStream } = useCroppedCameraTrack({
+  const { canvasRef, previewStream: menuPreviewStream } = useCroppedCameraTrack({
     sourceStream: menuPreviewSource,
     zoom: draftZoom,
     active: isMenuOpen && selectingDraftLocal,
   })
+  const previewStream =
+    isMenuOpen && selectingDraftLocal && !draftMatchesLiveLocal
+      ? menuPreviewStream
+      : livePreviewStream
 
   const isTransmitting =
     streamStatus === CameraStreamStatus.StreamingLive && confirmedSource !== null
@@ -335,7 +340,15 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
       setPendingDeviceId(null)
       markPrivacyNoticeAccepted(false)
       setPreviewError(null)
-      setTransmitPaused(false)
+      if (transmitPausedRef.current) {
+        transmitPausedRef.current = false
+        setTransmitPaused(false)
+        if (announce) {
+          sendCamera({ kind: CameraMessageKind.TransmitPaused, paused: false })
+        }
+      } else {
+        setTransmitPaused(false)
+      }
       transmitSegmentStartedAtRef.current = null
       clearIceServerCache()
       closePublisherPeer()
@@ -349,10 +362,24 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
     ],
   )
 
+  const setLocalTransmitPaused = useCallback(
+    (paused: boolean) => {
+      if (transmitPausedRef.current === paused) {
+        return
+      }
+      setTransmitPaused(paused)
+      transmitPausedRef.current = paused
+      if (!paused) {
+        transmitSegmentStartedAtRef.current = null
+      }
+      sendCamera({ kind: CameraMessageKind.TransmitPaused, paused })
+    },
+    [sendCamera],
+  )
+
   const awakenTransmit = useCallback(() => {
-    setTransmitPaused(false)
-    transmitSegmentStartedAtRef.current = null
-  }, [])
+    setLocalTransmitPaused(false)
+  }, [setLocalTransmitPaused])
 
   const openExactDevice = useCallback(
     (deviceId: string): Promise<MediaStream> =>
@@ -403,6 +430,7 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
         opponentWantsToWatchRef.current = false
         setOpponentWantsToWatch(false)
         setOpponentCameraAvailable(false)
+        setOpponentTransmitPaused(false)
         closeAllPeers()
         clearConfirmedInternal(false)
       }
@@ -410,14 +438,14 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
     [clearConfirmedInternal, closeAllPeers, setMenuOpen],
   )
 
-  const confirmPendingLocal = useCallback(async () => {
+  const confirmPendingLocal = useCallback(async (): Promise<boolean> => {
     if (pendingDeviceId === null) {
-      return
+      return false
     }
 
     if (!privacyNoticeAcceptedRef.current) {
       setPreviewError('Accept the camera privacy notice to start streaming')
-      return
+      return false
     }
 
     setPreviewError(null)
@@ -438,7 +466,7 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
       if (track === undefined) {
         stopStreamTracks(stream)
         setPreviewError('Camera track unavailable')
-        return
+        return false
       }
 
       const previousLive = liveStreamRef.current
@@ -475,6 +503,7 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
       confirmedRef.current = source
       sendCamera({ kind: CameraMessageKind.AnnounceConfirmed, cameraId: pendingDeviceId })
       await refreshDevices()
+      return true
     } catch (error) {
       if (isExactDeviceFailure(error)) {
         setPreviewError('That camera is unavailable. Choose and confirm another camera.')
@@ -485,15 +514,16 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
               : device,
           ),
         )
-        return
+        return false
       }
 
       if (error instanceof DOMException && error.name === 'NotAllowedError') {
         setPreviewError('Camera permission denied')
-        return
+        return false
       }
 
       setPreviewError(error instanceof Error ? error.message : 'Unable to open camera')
+      return false
     }
   }, [
     clearConfirmedInternal,
@@ -866,12 +896,11 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
     const wasLocalTurn = prevLocalTurnRef.current
     prevLocalTurnRef.current = isLocalTurn
     if (!wasLocalTurn && isLocalTurn) {
-      setTransmitPaused(false)
-      transmitSegmentStartedAtRef.current = null
+      setLocalTransmitPaused(false)
     }
-  }, [binding?.isLocalTurn])
+  }, [binding?.isLocalTurn, setLocalTransmitPaused])
 
-  // Track continuous transmit and pause after 2 minutes.
+  // Track continuous transmit and pause after the inactivity window.
   // Ignore croppedTrack object churn so a brief null does not reset the segment.
   useEffect(() => {
     const baseShouldSend = resolveShouldSendOutboundVideo({
@@ -888,20 +917,25 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
     })
     transmitSegmentStartedAtRef.current = transition.segmentStartedAt
     if (transition.transmitPaused && !transmitPaused) {
-      setTransmitPaused(true)
+      setLocalTransmitPaused(true)
       return undefined
     }
     if (transition.timeoutMs === null) {
       return undefined
     }
     const timer = window.setTimeout(() => {
-      setTransmitPaused(true)
-      transmitSegmentStartedAtRef.current = null
+      setLocalTransmitPaused(true)
     }, transition.timeoutMs)
     return () => {
       window.clearTimeout(timer)
     }
-  }, [binding?.isLocalTurn, confirmedSource, opponentWantsToWatch, transmitPaused])
+  }, [
+    binding?.isLocalTurn,
+    confirmedSource,
+    opponentWantsToWatch,
+    setLocalTransmitPaused,
+    transmitPaused,
+  ])
 
   // Pause outbound track when not our turn, opponent is not watching, or transmit paused.
   useEffect(() => {
@@ -1004,6 +1038,11 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
             if (confirmedRef.current !== null) {
               setStreamStatus(CameraStreamStatus.NotStreaming)
             }
+          }
+          break
+        case CameraMessageKind.TransmitPaused:
+          if (incoming.fromUserId === bindingRef.current?.opponentUserId) {
+            setOpponentTransmitPaused(incoming.paused)
           }
           break
         case CameraMessageKind.WebrtcOffer: {
@@ -1149,6 +1188,7 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
             }
           } else if (incoming.userId === bindingRef.current?.opponentUserId) {
             setOpponentCameraAvailable(false)
+            setOpponentTransmitPaused(false)
             setWatchingOpponent(false)
             watchingRef.current = false
             serverWatchingRef.current = false
@@ -1252,6 +1292,8 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
       clearConfirmed,
       transmitPaused,
       awakenTransmit,
+      opponentTransmitPaused,
+      livePreviewStream,
       draftDirty,
       zoom: draftZoom,
       setZoom: setDraftZoom,
@@ -1282,6 +1324,8 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
       clearConfirmed,
       transmitPaused,
       awakenTransmit,
+      opponentTransmitPaused,
+      livePreviewStream,
       draftDirty,
       draftZoom,
       streamStatus,

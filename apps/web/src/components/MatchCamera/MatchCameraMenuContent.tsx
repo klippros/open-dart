@@ -5,7 +5,7 @@ import { CAMERA_PRIVACY_NOTICE } from '../../lib/camera/cameraPrivacyNotice'
 import { CAMERA_ZOOM_MAX, CAMERA_ZOOM_MIN } from '../../lib/camera/cropSquare'
 import { CameraDeviceStatus } from '../../lib/camera/selectExactDevice'
 import { MatchCameraSourceKind, useMatchCamera } from '../../hooks/matchCameraContext'
-import { MatchCameraPreview } from './MatchCameraPreview'
+import { MatchCameraPreview, TransmitPausedOverlay } from './MatchCameraPreview'
 
 const selectStyles = {
   width: '100%',
@@ -36,6 +36,7 @@ export const MatchCameraMenuContent = () => {
     previewStream,
     previewError,
     setPrivacyNoticeAccepted,
+    setMenuOpen,
     refreshDevices,
   } = useMatchCamera()
 
@@ -86,16 +87,28 @@ export const MatchCameraMenuContent = () => {
       return
     }
     setPrivacyNoticeAccepted(true)
-    void confirmPendingLocal()
+    void (async () => {
+      const started = await confirmPendingLocal()
+      if (started) {
+        setMenuOpen(false)
+      }
+    })()
+  }
+
+  const onStopStreaming = () => {
+    clearConfirmed()
+    setMenuOpen(false)
   }
 
   const isStreaming = confirmedSource !== null
   const selectValue = pendingDeviceId ?? confirmedSource?.id ?? ''
+  const pausedOverlay =
+    transmitPaused && isStreaming ? <TransmitPausedOverlay onAwaken={awakenTransmit} /> : null
 
   return (
     <Stack gap={3}>
       <Box position="relative">
-        <MatchCameraPreview canvasRef={canvasRef} stream={previewStream} />
+        <MatchCameraPreview canvasRef={canvasRef} stream={previewStream} overlay={pausedOverlay} />
 
         {showZoom ? (
           <Box
@@ -179,17 +192,6 @@ export const MatchCameraMenuContent = () => {
         </Text>
       ) : null}
 
-      {transmitPaused && isStreaming ? (
-        <Stack gap={2}>
-          <Text fontSize="sm" color="whiteAlpha.700">
-            Live feed paused after 2 minutes. It resumes on your next turn, or awaken it now.
-          </Text>
-          <Button colorPalette="blue" onClick={awakenTransmit}>
-            Awaken camera
-          </Button>
-        </Stack>
-      ) : null}
-
       {draftDirty ? (
         <Button colorPalette="blue" disabled={!canApplyDraft} onClick={onApplyChanges}>
           Apply changes
@@ -197,7 +199,7 @@ export const MatchCameraMenuContent = () => {
       ) : null}
 
       {isStreaming ? (
-        <Button variant="destructive" onClick={clearConfirmed}>
+        <Button variant="destructive" onClick={onStopStreaming}>
           Stop streaming
         </Button>
       ) : (

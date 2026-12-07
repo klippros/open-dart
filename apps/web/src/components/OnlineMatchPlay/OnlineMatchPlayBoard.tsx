@@ -114,6 +114,7 @@ export const OnlineMatchPlayBoard = ({
     watchingOpponent,
     setWatchingOpponent,
     opponentRemoteStream,
+    opponentTransmitPaused,
     previewError: cameraPreviewError,
   } = useMatchCamera()
   const bindMatchSessionRef = useRef(bindMatchSession)
@@ -1089,6 +1090,7 @@ export const OnlineMatchPlayBoard = ({
     <OpponentCameraView
       stream={opponentRemoteStream}
       statusMessage={cameraPreviewError}
+      inactivityPaused={opponentTransmitPaused}
       undoDisabled={undoDisabled}
       onUndo={undo}
       onStopWatching={() => {

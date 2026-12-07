@@ -1112,6 +1112,20 @@ export class MatchObject extends DurableObject<Env> {
         this.sendPresence(this.playerSockets())
         return
       }
+      case CameraMessageKind.TransmitPaused: {
+        const opponentId = this.opponentUserId(userId)
+        if (opponentId === null) {
+          return
+        }
+        broadcast(
+          this.socketsForUser(opponentId),
+          serializeCameraMessage(CameraMessageKind.TransmitPaused, {
+            fromUserId: userId,
+            paused: message.paused,
+          }),
+        )
+        return
+      }
       case CameraMessageKind.WebrtcOffer:
       case CameraMessageKind.WebrtcAnswer:
       case CameraMessageKind.WebrtcIce:

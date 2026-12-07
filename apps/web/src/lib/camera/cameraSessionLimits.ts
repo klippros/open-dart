@@ -5,4 +5,4 @@ export const TURN_CREDENTIAL_TTL_MS = 15 * 60 * 1000
 export const TURN_CREDENTIAL_REFRESH_MS = TURN_CREDENTIAL_TTL_MS / 2
 
 /** Pause outbound after this much continuous transmit; awaken or next turn resumes. */
-export const CAMERA_TRANSMIT_PAUSE_MS = 2 * 60 * 1000
+export const CAMERA_TRANSMIT_PAUSE_MS = 60 * 1000

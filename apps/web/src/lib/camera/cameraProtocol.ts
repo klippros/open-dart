@@ -3,6 +3,7 @@ export enum CameraMessageKind {
   ClearConfirmed = 'clear_confirmed',
   WatchStart = 'watch_start',
   WatchStop = 'watch_stop',
+  TransmitPaused = 'transmit_paused',
   WebrtcOffer = 'webrtc_offer',
   WebrtcAnswer = 'webrtc_answer',
   WebrtcIce = 'webrtc_ice',
@@ -42,6 +43,7 @@ export type OutgoingCameraMessage =
   | { kind: CameraMessageKind.ClearConfirmed }
   | { kind: CameraMessageKind.WatchStart }
   | { kind: CameraMessageKind.WatchStop }
+  | { kind: CameraMessageKind.TransmitPaused; paused: boolean }
   | {
       kind: CameraMessageKind.WebrtcOffer | CameraMessageKind.WebrtcAnswer
       targetUserId: string
@@ -65,6 +67,11 @@ export type IncomingCameraMessage =
       cameras: CameraPresenceEntry[]
     }
   | { kind: CameraMessageKind.WatchStart | CameraMessageKind.WatchStop; fromUserId: string }
+  | {
+      kind: CameraMessageKind.TransmitPaused
+      fromUserId: string
+      paused: boolean
+    }
   | {
       kind: CameraMessageKind.WebrtcOffer | CameraMessageKind.WebrtcAnswer
       fromUserId: string
@@ -156,6 +163,15 @@ export const parseIncomingCameraMessage = (raw: unknown): IncomingCameraMessage 
         kind:
           raw.kind === 'watch_start' ? CameraMessageKind.WatchStart : CameraMessageKind.WatchStop,
         fromUserId: raw.fromUserId,
+      }
+    case 'transmit_paused':
+      if (typeof raw.fromUserId !== 'string' || typeof raw.paused !== 'boolean') {
+        return null
+      }
+      return {
+        kind: CameraMessageKind.TransmitPaused,
+        fromUserId: raw.fromUserId,
+        paused: raw.paused,
       }
     case 'webrtc_offer':
     case 'webrtc_answer':

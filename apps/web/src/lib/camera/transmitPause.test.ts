@@ -33,12 +33,12 @@ describe('resolveTransmitPauseTransition', () => {
         transmitPaused: false,
         segmentStartedAt: null,
         now: 1_000,
-        pauseAfterMs: 120_000,
+        pauseAfterMs: 60_000,
       }),
     ).toEqual({
       transmitPaused: false,
       segmentStartedAt: 1_000,
-      timeoutMs: 120_000,
+      timeoutMs: 60_000,
     })
   })
 
@@ -48,8 +48,8 @@ describe('resolveTransmitPauseTransition', () => {
         baseShouldSend: true,
         transmitPaused: false,
         segmentStartedAt: 1_000,
-        now: 121_000,
-        pauseAfterMs: 120_000,
+        now: 61_000,
+        pauseAfterMs: 60_000,
       }),
     ).toEqual({
       transmitPaused: true,
@@ -64,8 +64,8 @@ describe('resolveTransmitPauseTransition', () => {
         baseShouldSend: false,
         transmitPaused: false,
         segmentStartedAt: 1_000,
-        now: 50_000,
-        pauseAfterMs: 120_000,
+        now: 30_000,
+        pauseAfterMs: 60_000,
       }),
     ).toEqual({
       transmitPaused: false,
@@ -80,8 +80,8 @@ describe('resolveTransmitPauseTransition', () => {
         baseShouldSend: true,
         transmitPaused: true,
         segmentStartedAt: 1_000,
-        now: 50_000,
-        pauseAfterMs: 120_000,
+        now: 30_000,
+        pauseAfterMs: 60_000,
       }),
     ).toEqual({
       transmitPaused: true,
@@ -96,20 +96,20 @@ describe('resolveTransmitPauseTransition', () => {
       transmitPaused: false,
       segmentStartedAt: null,
       now: 1_000,
-      pauseAfterMs: 120_000,
+      pauseAfterMs: 60_000,
     })
     expect(
       resolveTransmitPauseTransition({
         baseShouldSend: true,
         transmitPaused: false,
         segmentStartedAt: first.segmentStartedAt,
-        now: 30_000,
-        pauseAfterMs: 120_000,
+        now: 20_000,
+        pauseAfterMs: 60_000,
       }),
     ).toEqual({
       transmitPaused: false,
       segmentStartedAt: 1_000,
-      timeoutMs: 91_000,
+      timeoutMs: 41_000,
     })
   })
 })

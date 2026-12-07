@@ -10,16 +10,19 @@ import { SettingsDismissBackdrop } from '../SettingsMenu/SettingsDismissBackdrop
 
 /** Camera settings trigger in the match top bar (sync online matches only). */
 export const GameCameraControl = () => {
-  const { available, menuOpen, setMenuOpen, isTransmitting, confirmedSource } = useMatchCamera()
+  const { available, menuOpen, setMenuOpen, isTransmitting, confirmedSource, transmitPaused } =
+    useMatchCamera()
 
   if (!available) {
     return null
   }
 
+  const showPausedBadge = transmitPaused && confirmedSource !== null
+
   return (
     <Popover.Root
       open={menuOpen}
-      positioning={{ placement: 'bottom-end' }}
+      positioning={{ placement: 'bottom-end', gutter: 8 }}
       // getUserMedia / the browser camera indicator steals focus; don't treat that as dismiss.
       closeOnInteractOutside={false}
       onFocusOutside={(event) => {
@@ -44,6 +47,18 @@ export const GameCameraControl = () => {
                   h="8px"
                   borderRadius="full"
                   bg="red.400"
+                  aria-hidden
+                />
+              ) : null}
+              {showPausedBadge ? (
+                <Box
+                  position="absolute"
+                  top="-2px"
+                  right="-4px"
+                  w="8px"
+                  h="8px"
+                  borderRadius="full"
+                  bg="orange.400"
                   aria-hidden
                 />
               ) : null}
