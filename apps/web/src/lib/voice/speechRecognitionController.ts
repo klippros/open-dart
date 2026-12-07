@@ -82,7 +82,7 @@ export const createSpeechRecognitionController = (options: SpeechRecognitionCont
   /** Bumped whenever we replace the recognition instance so stale events are ignored. */
   let generation = 0
   let hardFailures = 0
-  let restartTimer: number | null = null
+  let restartTimer: ReturnType<typeof setTimeout> | null = null
   let status: SpeechRecognitionStatus = 'idle'
   let utteranceHadFinal = false
   let phrasesEnabled = phraseHints.length > 0

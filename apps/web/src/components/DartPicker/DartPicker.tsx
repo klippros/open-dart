@@ -102,13 +102,15 @@ export const DartPicker = ({
             width="100%"
             height="100%"
             display="block"
-            cursor="pointer"
+            cursor={inputDisabled ? 'default' : 'pointer'}
+            pointerEvents={inputDisabled ? 'none' : 'auto'}
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUp}
             onPointerLeave={handlePointerLeave}
             onPointerCancel={handlePointerUp}
             opacity={inputDisabled ? 0.85 : 1}
             aria-label="Dartboard picker"
+            aria-disabled={inputDisabled || undefined}
           >
             <DartBoardGraphic
               hoveredNumber={hoveredNumber}

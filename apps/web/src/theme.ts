@@ -4,12 +4,16 @@ import { createSystem, defaultConfig, defineConfig, defineRecipe } from '@chakra
  * Hover may enlarge the whole button (visible chrome scale).
  * Never shrink on :active here — that moves the hit target under a finger and
  * drops taps. Press shrink lives on an inner layer (PressScaleButton).
+ * Nested `_disabled` under `_hover` keeps disabled controls visually inert.
  */
 const pressMotion = {
   transform: 'scale(1)',
   transitionProperty: 'transform, background-color, border-color',
   transitionDuration: '0.15s',
-  _hover: { transform: 'scale(1.03)' },
+  _hover: {
+    transform: 'scale(1.03)',
+    _disabled: { transform: 'scale(1)' },
+  },
 }
 
 const buttonRecipe = defineRecipe({
@@ -25,6 +29,11 @@ const buttonRecipe = defineRecipe({
           ...pressMotion._hover,
           bg: 'whiteAlpha.100',
           borderColor: 'whiteAlpha.800',
+          _disabled: {
+            transform: 'scale(1)',
+            bg: 'transparent',
+            borderColor: 'whiteAlpha.600',
+          },
         },
         _active: {
           bg: 'whiteAlpha.150',
@@ -38,6 +47,10 @@ const buttonRecipe = defineRecipe({
         _hover: {
           ...pressMotion._hover,
           bg: 'whiteAlpha.900',
+          _disabled: {
+            transform: 'scale(1)',
+            bg: 'white',
+          },
         },
         _active: {
           bg: 'whiteAlpha.800',
@@ -54,6 +67,11 @@ const buttonRecipe = defineRecipe({
           ...pressMotion._hover,
           bg: 'transparent',
           borderColor: 'whiteAlpha.800',
+          _disabled: {
+            transform: 'scale(1)',
+            bg: 'transparent',
+            borderColor: 'whiteAlpha.600',
+          },
         },
         _active: {
           bg: 'transparent',
@@ -67,6 +85,10 @@ const buttonRecipe = defineRecipe({
         _hover: {
           ...pressMotion._hover,
           bg: 'red.600',
+          _disabled: {
+            transform: 'scale(1)',
+            bg: 'red.500',
+          },
         },
       },
       success: {
@@ -77,6 +99,10 @@ const buttonRecipe = defineRecipe({
         _hover: {
           ...pressMotion._hover,
           bg: 'green.600',
+          _disabled: {
+            transform: 'scale(1)',
+            bg: 'green.500',
+          },
         },
         _active: {
           bg: 'green.700',

@@ -39,7 +39,7 @@ export const playUndoChime = (): void => {
 }
 
 let sequenceGeneration = 0
-let sequenceTimers: number[] = []
+let sequenceTimers: ReturnType<typeof setTimeout>[] = []
 
 const clearSequenceTimers = (): void => {
   for (const timerId of sequenceTimers) {
