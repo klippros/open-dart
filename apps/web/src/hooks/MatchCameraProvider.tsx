@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { CameraStreamStatus } from '../lib/camera/cameraPrivacyNotice'
-import { CameraEndReason, CameraMessageKind, CameraSocketRole } from '../lib/camera/cameraProtocol'
+import { CameraEndReason, CameraMessageKind } from '../lib/camera/cameraProtocol'
 import type { IncomingCameraMessage, OutgoingCameraMessage } from '../lib/camera/cameraProtocol'
 import { isCameraDraftDirty, resolvePendingDeviceForConfirmed } from '../lib/camera/cameraDraft'
 import { CAMERA_ZOOM_MIN } from '../lib/camera/cropSquare'
@@ -22,7 +22,6 @@ import {
   collectRemoteVideoStream,
   createPeerConnection,
   findOutboundVideoSender,
-  PeerPathKind,
   shouldRelaxOpponentIce,
   shouldSignalIceCandidate,
 } from '../lib/camera/webrtcPeers'
@@ -625,7 +624,7 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
 
       connection.onicecandidate = (event) => {
         if (
-          !shouldSignalIceCandidate(PeerPathKind.OpponentRelay, event.candidate, {
+          !shouldSignalIceCandidate(event.candidate, {
             relayOnly: opponentRelayOnlyRef.current,
           })
         ) {
@@ -777,7 +776,7 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
         relayOnly: opponentRelayOnlyRef.current,
         opponentUserId: session.opponentUserId,
       })
-      const connection = createPeerConnection(PeerPathKind.OpponentRelay, iceServers)
+      const connection = createPeerConnection(iceServers)
       viewerPcRef.current = connection
       wirePeerConnection(PeerLeg.Viewer, connection, session.opponentUserId, watcherUserId)
       // Viewer receives only — still need a transceiver so offer/answer works.
@@ -1046,9 +1045,6 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
           }
           break
         case CameraMessageKind.WebrtcOffer: {
-          if (incoming.fromRole === CameraSocketRole.Camera) {
-            break
-          }
           if (incoming.fromUserId !== bindingRef.current?.opponentUserId) {
             break
           }
@@ -1072,7 +1068,7 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
           })
           let connection = publisherPcRef.current
           if (connection === null) {
-            connection = createPeerConnection(PeerPathKind.OpponentRelay, iceServers)
+            connection = createPeerConnection(iceServers)
             publisherPcRef.current = connection
             wirePeerConnection(PeerLeg.Publisher, connection, incoming.fromUserId, watcherUserId)
           }
@@ -1124,9 +1120,6 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
           break
         }
         case CameraMessageKind.WebrtcAnswer: {
-          if (incoming.fromRole === CameraSocketRole.Camera) {
-            break
-          }
           if (incoming.fromUserId !== bindingRef.current?.opponentUserId) {
             break
           }
@@ -1147,9 +1140,6 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
           break
         }
         case CameraMessageKind.WebrtcIce: {
-          if (incoming.fromRole === CameraSocketRole.Camera) {
-            break
-          }
           if (incoming.fromUserId !== bindingRef.current?.opponentUserId) {
             break
           }

@@ -90,7 +90,7 @@ import type {
   TurnInspection,
 } from './types'
 
-/** User id of a player socket. Camera sockets are never treated as players. */
+/** User id of a player socket. */
 const readSocketUserId = (socket: WebSocket): string | null => {
   const identity = readSocketIdentity(socket)
 
@@ -523,7 +523,7 @@ export class MatchObject extends DurableObject<Env> {
     if (identity.role !== SocketRole.Player) {
       socket.send(
         serializeErrorMessage(
-          commandFailure(CommandErrorCode.Forbidden, 'Camera sockets cannot send commands'),
+          commandFailure(CommandErrorCode.Forbidden, 'Only player sockets can send commands'),
           commandId,
         ),
       )
@@ -1046,16 +1046,6 @@ export class MatchObject extends DurableObject<Env> {
 
     if (findPlayer(sql, userId) === null) {
       this.sendCameraError(socket, CommandErrorCode.Unauthorized, 'Not a member of this match', id)
-      return
-    }
-
-    if (identity.role === SocketRole.Camera) {
-      this.sendCameraError(
-        socket,
-        CommandErrorCode.Forbidden,
-        'Camera sockets are not supported',
-        id,
-      )
       return
     }
 

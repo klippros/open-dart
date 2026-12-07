@@ -14,7 +14,6 @@ export enum CameraMessageKind {
 
 export enum CameraSocketRole {
   Player = 'player',
-  Camera = 'camera',
 }
 
 export enum CameraEndReason {
@@ -97,7 +96,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const isCameraSocketRole = (value: unknown): value is CameraSocketRole =>
-  value === 'player' || value === 'camera'
+  value === CameraSocketRole.Player
 
 const isCameraEndReason = (value: unknown): value is CameraEndReason =>
   value === 'match_ended' ||

@@ -1,13 +1,6 @@
 import { CAMERA_MAX_BITRATE_BPS, CAMERA_OUTPUT_FPS } from './cropSquare'
 import { iceServersIncludeTurn } from './webrtcDebug'
 
-export enum PeerPathKind {
-  /** Opponent path: Cloudflare TURN only, no host/srflx candidates signaled. */
-  OpponentRelay = 'opponent_relay',
-  /** Same-player preview: STUN only, never TURN. */
-  SamePlayerDirect = 'same_player_direct',
-}
-
 const STUN_SERVERS: RTCIceServer[] = [{ urls: 'stun:stun.cloudflare.com:3478' }]
 
 /**
@@ -26,35 +19,24 @@ export const shouldRelaxOpponentIce = (
   return isDev && !iceServersIncludeTurn(iceServers)
 }
 
+/** Opponent camera path: Cloudflare TURN only (unless DEV relaxes without TURN). */
 export const createPeerConnection = (
-  path: PeerPathKind,
   iceServers: RTCIceServer[],
   options?: { relaxOpponentIce?: boolean },
 ): RTCPeerConnection => {
   const relaxOpponentIce = shouldRelaxOpponentIce(iceServers, options)
 
-  if (path === PeerPathKind.OpponentRelay) {
-    return new RTCPeerConnection({
-      iceServers: relaxOpponentIce ? [...STUN_SERVERS, ...iceServers] : iceServers,
-      iceTransportPolicy: relaxOpponentIce ? 'all' : 'relay',
-    })
-  }
-
   return new RTCPeerConnection({
-    iceServers: STUN_SERVERS,
+    iceServers: relaxOpponentIce ? [...STUN_SERVERS, ...iceServers] : iceServers,
+    iceTransportPolicy: relaxOpponentIce ? 'all' : 'relay',
   })
 }
 
 export const shouldSignalIceCandidateForPolicy = (
-  path: PeerPathKind,
   candidate: RTCIceCandidate | null,
   relayOnly: boolean,
 ): boolean => {
   if (candidate === null) {
-    return true
-  }
-
-  if (path !== PeerPathKind.OpponentRelay) {
     return true
   }
 
@@ -70,12 +52,11 @@ export const shouldSignalIceCandidateForPolicy = (
  * Production and local-with-TURN stay relay-only; local-without-TURN signals all.
  */
 export const shouldSignalIceCandidate = (
-  path: PeerPathKind,
   candidate: RTCIceCandidate | null,
   options?: { relayOnly?: boolean },
 ): boolean => {
   const relayOnly = options?.relayOnly ?? !import.meta.env.DEV
-  return shouldSignalIceCandidateForPolicy(path, candidate, relayOnly)
+  return shouldSignalIceCandidateForPolicy(candidate, relayOnly)
 }
 
 /**

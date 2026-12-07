@@ -1,9 +1,8 @@
 import { isRecord } from '../json'
-import { CAMERA_CONFIRMED_MAX_MS, CAMERA_MATCH_BUDGET_MS, CAMERA_PAIRING_TTL_MS } from './constants'
+import { CAMERA_CONFIRMED_MAX_MS, CAMERA_MATCH_BUDGET_MS } from './constants'
 
 export enum SocketRole {
   Player = 'player',
-  Camera = 'camera',
 }
 
 export enum CameraMessageKind {
@@ -67,8 +66,7 @@ export type CameraMessage =
 
 const MAX_CAMERA_ID_LENGTH = 128
 
-const isSocketRole = (value: unknown): value is SocketRole =>
-  value === SocketRole.Player || value === SocketRole.Camera
+const isSocketRole = (value: unknown): value is SocketRole => value === SocketRole.Player
 
 export const readSocketIdentity = (socket: WebSocket): SocketIdentity | null => {
   const attachment: unknown = socket.deserializeAttachment()
@@ -341,72 +339,9 @@ export const setViewerWatching = (sql: SqlStorage, userId: string, watching: boo
   )
 }
 
-export const hasCameraData = (sql: SqlStorage): boolean => {
-  const cameras = sql.exec<{ n: number }>('SELECT COUNT(*) AS n FROM match_camera').one().n
-  const pairings = sql.exec<{ n: number }>('SELECT COUNT(*) AS n FROM camera_pairing').one().n
-  return cameras > 0 || pairings > 0
-}
+export const hasCameraData = (sql: SqlStorage): boolean =>
+  sql.exec<{ n: number }>('SELECT COUNT(*) AS n FROM match_camera').one().n > 0
 
 export const clearAllCameraData = (sql: SqlStorage): void => {
   sql.exec('DELETE FROM match_camera')
-  sql.exec('DELETE FROM camera_pairing')
-}
-
-const randomToken = (): string => {
-  const bytes = crypto.getRandomValues(new Uint8Array(32))
-  let binary = ''
-
-  for (const byte of bytes) {
-    binary += String.fromCharCode(byte)
-  }
-
-  return btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '')
-}
-
-export interface CameraPairing {
-  token: string
-  expiresAt: number
-}
-
-export const createPairingToken = (
-  sql: SqlStorage,
-  ownerUserId: string,
-  now: number,
-): CameraPairing => {
-  sql.exec('DELETE FROM camera_pairing WHERE expires_at < ? OR used_at IS NOT NULL', now)
-
-  const token = randomToken()
-  const expiresAt = now + CAMERA_PAIRING_TTL_MS
-  sql.exec(
-    'INSERT INTO camera_pairing (token, owner_user_id, expires_at, used_at) VALUES (?, ?, ?, NULL)',
-    token,
-    ownerUserId,
-    expiresAt,
-  )
-
-  return { token, expiresAt }
-}
-
-interface PairingRow {
-  owner_user_id: string
-  expires_at: number
-  used_at: number | null
-  [column: string]: string | number | null
-}
-
-/** Burns the token. Returns the owner user id, or null if unknown, expired, or used. */
-export const redeemPairingToken = (sql: SqlStorage, token: string, now: number): string | null => {
-  const row = sql
-    .exec<PairingRow>(
-      'SELECT owner_user_id, expires_at, used_at FROM camera_pairing WHERE token = ?',
-      token,
-    )
-    .toArray()[0]
-
-  if (row === undefined || row.used_at !== null || row.expires_at < now) {
-    return null
-  }
-
-  sql.exec('UPDATE camera_pairing SET used_at = ? WHERE token = ?', now, token)
-  return row.owner_user_id
 }

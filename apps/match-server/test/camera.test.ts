@@ -92,7 +92,6 @@ const turnUrl = (matchId: string): string =>
 const cameraTables = (stub: DurableObjectStub<MatchObject>) =>
   runInDurableObject(stub, (_instance: MatchObject, state) => ({
     cameras: state.storage.sql.exec('SELECT * FROM match_camera').toArray(),
-    pairings: state.storage.sql.exec('SELECT * FROM camera_pairing').toArray(),
   }))
 
 afterEach(() => {
@@ -290,7 +289,6 @@ describe('camera signaling', () => {
 
     const tables = await cameraTables(stub)
     expect(tables.cameras).toHaveLength(0)
-    expect(tables.pairings).toHaveLength(0)
     expect(ofKind(bobInbox, CameraMessageKind.CameraEnded).length).toBeGreaterThan(0)
   })
 })
@@ -422,27 +420,6 @@ describe('turn credentials', () => {
     expect(limited.status).toBe(429)
     expect(await limited.json()).toEqual({ error: 'rate_limited' })
     expect(fetchSpy).not.toHaveBeenCalled()
-  })
-})
-
-describe('removed camera pairing routes', () => {
-  it('returns 404 for pairing and camera-ws endpoints', async () => {
-    const { matchId } = await startActiveMatch()
-
-    const pairing = await exports.default.fetch(
-      `https://match.example/v1/matches/${matchId}/camera-pairing`,
-      {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${await signAccessToken(creatorUserId)}` },
-      },
-    )
-    expect(pairing.status).toBe(404)
-
-    const cameraWs = await exports.default.fetch(
-      `https://match.example/v1/matches/${matchId}/camera-ws?token=nope`,
-      { headers: { Upgrade: 'websocket' } },
-    )
-    expect(cameraWs.status).toBe(404)
   })
 })
 

@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
-  PeerPathKind,
   applySenderBitrateCap,
   collectRemoteVideoStream,
   findOutboundVideoSender,
@@ -9,52 +8,20 @@ import {
 } from './webrtcPeers'
 
 describe('shouldSignalIceCandidateForPolicy', () => {
-  it('always signals the end-of-candidates null on the opponent path', () => {
-    expect(shouldSignalIceCandidateForPolicy(PeerPathKind.OpponentRelay, null, true)).toBe(true)
+  it('always signals the end-of-candidates null', () => {
+    expect(shouldSignalIceCandidateForPolicy(null, true)).toBe(true)
   })
 
-  it('only signals relay candidates on the opponent path when relay-only', () => {
-    expect(
-      shouldSignalIceCandidateForPolicy(
-        PeerPathKind.OpponentRelay,
-        { type: 'relay' } as RTCIceCandidate,
-        true,
-      ),
-    ).toBe(true)
-    expect(
-      shouldSignalIceCandidateForPolicy(
-        PeerPathKind.OpponentRelay,
-        { type: 'host' } as RTCIceCandidate,
-        true,
-      ),
-    ).toBe(false)
-    expect(
-      shouldSignalIceCandidateForPolicy(
-        PeerPathKind.OpponentRelay,
-        { type: 'srflx' } as RTCIceCandidate,
-        true,
-      ),
-    ).toBe(false)
+  it('only signals relay candidates when relay-only', () => {
+    expect(shouldSignalIceCandidateForPolicy({ type: 'relay' } as RTCIceCandidate, true)).toBe(true)
+    expect(shouldSignalIceCandidateForPolicy({ type: 'host' } as RTCIceCandidate, true)).toBe(false)
+    expect(shouldSignalIceCandidateForPolicy({ type: 'srflx' } as RTCIceCandidate, true)).toBe(
+      false,
+    )
   })
 
-  it('signals host candidates on the opponent path when relay-only is off', () => {
-    expect(
-      shouldSignalIceCandidateForPolicy(
-        PeerPathKind.OpponentRelay,
-        { type: 'host' } as RTCIceCandidate,
-        false,
-      ),
-    ).toBe(true)
-  })
-
-  it('signals every candidate on the same-player path', () => {
-    expect(
-      shouldSignalIceCandidateForPolicy(
-        PeerPathKind.SamePlayerDirect,
-        { type: 'host' } as RTCIceCandidate,
-        true,
-      ),
-    ).toBe(true)
+  it('signals host candidates when relay-only is off', () => {
+    expect(shouldSignalIceCandidateForPolicy({ type: 'host' } as RTCIceCandidate, false)).toBe(true)
   })
 })
 

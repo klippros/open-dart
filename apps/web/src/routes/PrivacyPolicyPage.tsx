@@ -148,22 +148,13 @@ export const PrivacyPolicyPage = () => (
             view your camera. You can stop it at any time.
           </Text>
           <Text color="whiteAlpha.800" fontSize="md" lineHeight="1.65">
-            If you use a camera on a different device from the one showing the match, such as a
-            phone linked to your match browser, that camera connects directly to your own match
-            browser so you can preview it in camera settings. That connection does not use TURN.
-            Your own devices can therefore learn each other&apos;s IP addresses. The match browser
-            does not forward that preview to your opponent. Your opponent only receives the camera
-            through the Cloudflare TURN relay, and only after they choose to view it.
-          </Text>
-          <Text color="whiteAlpha.800" fontSize="md" lineHeight="1.65">
-            A camera on the same device as the match is previewed on that device. Only the cropped
-            square image is ever transmitted. The rest of the camera image stays on the device that
-            captured it. The camera should be aimed and framed to show the dartboard and the area
-            needed to see the darts being thrown. Players should keep people, private spaces,
-            personal information, and unrelated surroundings out of view as far as reasonably
-            possible. Do not use the feature to show offensive, abusive, unlawful, or otherwise
-            inappropriate content. Other people should not be filmed without their knowledge and
-            permission.
+            The camera is previewed on the same device as the match. Only the cropped square image
+            is ever transmitted. The rest of the camera image stays on the device that captured it.
+            The camera should be aimed and framed to show the dartboard and the area needed to see
+            the darts being thrown. Players should keep people, private spaces, personal
+            information, and unrelated surroundings out of view as far as reasonably possible. Do
+            not use the feature to show offensive, abusive, unlawful, or otherwise inappropriate
+            content. Other people should not be filmed without their knowledge and permission.
           </Text>
           <Heading as="h3" size="md" color="white">
             Technical and security data
@@ -198,11 +189,9 @@ export const PrivacyPolicyPage = () => (
             the optional live camera, video between the two players is relayed through Cloudflare
             TURN so the players do not learn each other&apos;s IP addresses. Cloudflare processes
             both players&apos; IP addresses and connection metadata for that relay, and forwards the
-            encrypted video packets. It does not decrypt, record, or store the video. A camera on
-            another of your own devices connects directly to your match browser and does not use
-            this relay, so those devices exchange IP addresses with each other. Google processes
-            optional Google sign-in. Each provider acts under its own terms for the parts of the
-            service it provides.
+            encrypted video packets. It does not decrypt, record, or store the video. Google
+            processes optional Google sign-in. Each provider acts under its own terms for the parts
+            of the service it provides.
           </Text>
         </Stack>
 
@@ -219,12 +208,10 @@ export const PrivacyPolicyPage = () => (
             the information necessary to provide the video connection you requested. Video to your
             opponent is relayed by Cloudflare TURN so the other player does not learn your IP
             address. Cloudflare processes IP addresses and relay metadata to provide that relay. The
-            video is encrypted in transit and is not recorded or stored by Open Dart. If you connect
-            a camera on another of your own devices, those devices connect directly and exchange IP
-            addresses so you can preview that camera. You can stop this processing by disabling the
-            camera, disconnecting the linked device, or ending the match. Device permissions (such
-            as the microphone or camera) are handled by your browser and are separate from these
-            legal bases.
+            video is encrypted in transit and is not recorded or stored by Open Dart. You can stop
+            this processing by disabling the camera or ending the match. Device permissions (such as
+            the microphone or camera) are handled by your browser and are separate from these legal
+            bases.
           </Text>
         </Stack>
 
@@ -339,10 +326,8 @@ export const PrivacyPolicyPage = () => (
             input that we do not receive. When players enable the optional live camera, cropped live
             video may be relayed between them through Cloudflare TURN. That relay is used so the
             other player does not receive your IP address. Cloudflare processes IP addresses and
-            connection metadata for the relay and does not decrypt or store the video. A camera on
-            another of your own devices connects directly to your match browser, and those devices
-            can learn each other&apos;s IP addresses. Open Dart does not intentionally receive,
-            record, or store the video streams.
+            connection metadata for the relay and does not decrypt or store the video. Open Dart
+            does not intentionally receive, record, or store the video streams.
           </Text>
           <Heading as="h3" size="md" color="white">
             Your rights
@@ -391,11 +376,9 @@ export const PrivacyPolicyPage = () => (
             be handled in data centers near the user). The optional live-camera TURN relay uses that
             same global network: encrypted opponent video and the IP addresses used for the relay
             may be handled in Cloudflare data centers near either player, including outside the EEA
-            or UK. The direct connection between a player&apos;s own devices is between those
-            devices and is not part of that relay. Google may process sign-in data in other
-            countries. Where a transfer outside the EEA/UK requires safeguards, we rely on the
-            provider&apos;s applicable transfer tools (such as Standard Contractual Clauses) or an
-            adequacy decision.
+            or UK. Google may process sign-in data in other countries. Where a transfer outside the
+            EEA/UK requires safeguards, we rely on the provider&apos;s applicable transfer tools
+            (such as Standard Contractual Clauses) or an adequacy decision.
           </Text>
         </Stack>
 
