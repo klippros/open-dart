@@ -62,11 +62,13 @@ export enum CommandErrorCode {
 
 export enum ClientMessageType {
   Command = 'command',
+  Camera = 'camera',
 }
 
 export enum ServerMessageType {
   State = 'state',
   Error = 'error',
+  Camera = 'camera',
 }
 
 export type MatchCommand =
@@ -169,6 +171,8 @@ export interface JoinMatchInput {
 }
 
 export type TicketInspection = { kind: 'missing' } | { kind: 'forbidden' } | { kind: 'ok' }
+
+export type TurnInspection = TicketInspection | { kind: 'not_active' }
 
 export const TERMINAL_STATUSES: ReadonlySet<MatchStatus> = new Set([
   MatchStatus.Completed,

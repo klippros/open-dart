@@ -6,7 +6,33 @@ import { deleteDeadline, dueDeadlineKinds, scheduleEarliestAlarm, upsertDeadline
 import { processAsyncFinalizeAlarm, resolveAsyncDeadline } from './alarmHandlers'
 import { broadcast, serializeErrorMessage, serializeStateMessage } from './broadcast'
 import { commandFailure, commandSuccess, parseMatchCommand } from './commands'
-import { computeIndexSyncRetryDelayMs, MATCH_USER_HEADER, WAITING_TIMEOUT_MS } from './constants'
+import {
+  clearAllCameraData,
+  clearConfirmedCamera,
+  CameraEndReason,
+  CameraMessageKind,
+  createPairingToken,
+  hasCameraData,
+  isViewerWatching,
+  listConfirmedCameras,
+  parseCameraMessage,
+  readConfirmedCameraId,
+  readSocketIdentity,
+  redeemPairingToken,
+  serializeCameraMessage,
+  setConfirmedCamera,
+  setViewerWatching,
+  SocketRole,
+} from './camera'
+import type { CameraMessage, CameraPairing } from './camera'
+import {
+  CAMERA_CLOSE_CODE,
+  CAMERA_MESSAGE_MAX_CHARS,
+  computeIndexSyncRetryDelayMs,
+  MATCH_CAMERA_TOKEN_HEADER,
+  MATCH_USER_HEADER,
+  WAITING_TIMEOUT_MS,
+} from './constants'
 import { publishMatchIndex } from './indexSync'
 import {
   acceptCancel,
@@ -16,6 +42,7 @@ import {
   startAsync,
   withdrawCancel,
 } from './lifecycleCommands'
+import { mintTurnIceServers } from '../http/turnCredentials'
 import { completeFromPendingFinalization, persistCancelled, persistTerminal } from './matchPersist'
 import { correctVisit, finishMatch, recordDarts, recordVisitScore, undoVisit } from './playCommands'
 import {
@@ -48,17 +75,22 @@ import type {
   MatchCommand,
   PublicMatchState,
   TicketInspection,
+  TurnInspection,
 } from './types'
 
+/** User id of a player socket. Camera sockets are never treated as players. */
 const readSocketUserId = (socket: WebSocket): string | null => {
-  const attachment: unknown = socket.deserializeAttachment()
+  const identity = readSocketIdentity(socket)
 
-  if (!isRecord(attachment) || typeof attachment.userId !== 'string') {
+  if (identity === null || identity.role !== SocketRole.Player) {
     return null
   }
 
-  return attachment.userId
+  return identity.userId
 }
+
+export type CameraPairingResult =
+  ({ ok: true } & CameraPairing) | { ok: false; code: CommandErrorCode; message: string }
 
 export class MatchObject extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
@@ -166,6 +198,34 @@ export class MatchObject extends DurableObject<Env> {
     }
 
     return { kind: 'ok' }
+  }
+
+  inspectForTurn(userId: string): TurnInspection {
+    const inspection = this.inspectForTicket(userId)
+
+    if (inspection.kind !== 'ok') {
+      return inspection
+    }
+
+    return this.isCameraAllowed() ? inspection : { kind: 'not_active' }
+  }
+
+  createCameraPairing(userId: string): CameraPairingResult {
+    const sql = this.ctx.storage.sql
+
+    if (findPlayer(sql, userId) === null) {
+      return {
+        ok: false,
+        code: CommandErrorCode.Unauthorized,
+        message: 'Not a member of this match',
+      }
+    }
+
+    if (!this.isCameraAllowed()) {
+      return { ok: false, code: CommandErrorCode.Invalid, message: 'Camera is not available' }
+    }
+
+    return { ok: true, ...createPairingToken(sql, userId, Date.now()) }
   }
 
   /**
@@ -352,6 +412,12 @@ export class MatchObject extends DurableObject<Env> {
       return new Response('Expected WebSocket', { status: 426 })
     }
 
+    const cameraToken = request.headers.get(MATCH_CAMERA_TOKEN_HEADER)
+
+    if (cameraToken !== null) {
+      return this.acceptCameraSocket(cameraToken)
+    }
+
     const userId = request.headers.get(MATCH_USER_HEADER)
 
     if (userId === null || !isUuid(userId)) {
@@ -365,17 +431,18 @@ export class MatchObject extends DurableObject<Env> {
     const pair = new WebSocketPair()
     const [client, server] = Object.values(pair)
     this.ctx.acceptWebSocket(server)
-    server.serializeAttachment({ userId })
+    server.serializeAttachment({ role: SocketRole.Player, userId })
     this.setPlayerConnected(userId, true)
     await this.afterPersist()
+    this.sendPresence([server])
 
     return new Response(null, { status: 101, webSocket: client })
   }
 
   async webSocketMessage(socket: WebSocket, message: string | ArrayBuffer): Promise<void> {
-    const userId = readSocketUserId(socket)
+    const identity = readSocketIdentity(socket)
 
-    if (userId === null) {
+    if (identity === null) {
       socket.send(
         serializeErrorMessage(
           commandFailure(CommandErrorCode.Unauthorized, 'Missing socket identity'),
@@ -393,6 +460,13 @@ export class MatchObject extends DurableObject<Env> {
       return
     }
 
+    if (message.length > CAMERA_MESSAGE_MAX_CHARS) {
+      socket.send(
+        serializeErrorMessage(commandFailure(CommandErrorCode.Invalid, 'Message is too large')),
+      )
+      return
+    }
+
     let parsed: unknown
 
     try {
@@ -406,6 +480,11 @@ export class MatchObject extends DurableObject<Env> {
       return
     }
 
+    if (isRecord(parsed) && parsed.type === ClientMessageType.Camera) {
+      this.handleCameraMessage(socket, identity, parsed)
+      return
+    }
+
     if (!isRecord(parsed) || parsed.type !== ClientMessageType.Command) {
       socket.send(
         serializeErrorMessage(
@@ -415,8 +494,20 @@ export class MatchObject extends DurableObject<Env> {
       return
     }
 
-    const command = parseMatchCommand(parsed)
     const commandId = typeof parsed.id === 'string' ? parsed.id : undefined
+
+    if (identity.role !== SocketRole.Player) {
+      socket.send(
+        serializeErrorMessage(
+          commandFailure(CommandErrorCode.Forbidden, 'Camera sockets cannot send commands'),
+          commandId,
+        ),
+      )
+      return
+    }
+
+    const userId = identity.userId
+    const command = parseMatchCommand(parsed)
 
     if (command === null) {
       socket.send(
@@ -435,21 +526,31 @@ export class MatchObject extends DurableObject<Env> {
       return
     }
 
-    broadcast(this.ctx.getWebSockets(), serializeStateMessage(result.state, commandId))
+    broadcast(this.playerSockets(), serializeStateMessage(result.state, commandId))
   }
 
   async webSocketClose(socket: WebSocket, code: number, reason: string): Promise<void> {
-    const userId = readSocketUserId(socket)
+    const identity = readSocketIdentity(socket)
 
-    if (userId !== null) {
-      const stillConnected = this.ctx
-        .getWebSockets()
-        .some((openSocket) => openSocket !== socket && readSocketUserId(openSocket) === userId)
+    if (identity?.role === SocketRole.Camera) {
+      this.handleCameraSocketClosed(socket, identity.userId, identity.cameraId)
+    } else if (identity !== null) {
+      const userId = identity.userId
+      const stillConnected = this.playerSockets().some(
+        (openSocket) => openSocket !== socket && readSocketUserId(openSocket) === userId,
+      )
       this.setPlayerConnected(userId, stillConnected)
       await this.afterPersist()
     }
 
-    socket.close(code, reason)
+    // Browser/wrangler may report 1005/1006; those are not valid close() arguments.
+    if (code === 1000 || (code >= 3000 && code <= 4999)) {
+      try {
+        socket.close(code, reason)
+      } catch {
+        // Already closing / closed.
+      }
+    }
   }
 
   async alarm(): Promise<void> {
@@ -695,9 +796,378 @@ export class MatchObject extends DurableObject<Env> {
     return finished
   }
 
+  private isCameraAllowed(): boolean {
+    const state = loadPublicMatchState(this.ctx.storage.sql)
+
+    return (
+      state !== null &&
+      state.status === MatchStatus.Active &&
+      state.playMode === PlayMode.Synchronous
+    )
+  }
+
+  private playerSockets(): WebSocket[] {
+    return this.ctx
+      .getWebSockets()
+      .filter((socket) => readSocketIdentity(socket)?.role === SocketRole.Player)
+  }
+
+  private cameraSockets(userId?: string): WebSocket[] {
+    return this.ctx.getWebSockets().filter((socket) => {
+      const identity = readSocketIdentity(socket)
+      return (
+        identity?.role === SocketRole.Camera && (userId === undefined || identity.userId === userId)
+      )
+    })
+  }
+
+  private socketsForUser(userId: string, role?: SocketRole): WebSocket[] {
+    return this.ctx.getWebSockets().filter((socket) => {
+      const identity = readSocketIdentity(socket)
+      return identity?.userId === userId && (role === undefined || identity.role === role)
+    })
+  }
+
+  private sendPresence(sockets: WebSocket[]): void {
+    broadcast(
+      sockets,
+      serializeCameraMessage(CameraMessageKind.Presence, {
+        cameras: listConfirmedCameras(this.ctx.storage.sql),
+      }),
+    )
+  }
+
+  private async pushWatchTurnCredentials(
+    viewerUserId: string,
+    publisherUserId: string,
+  ): Promise<void> {
+    try {
+      const [viewerTurn, publisherTurn] = await Promise.all([
+        mintTurnIceServers(this.env),
+        mintTurnIceServers(this.env),
+      ])
+      if (viewerTurn.ok) {
+        broadcast(
+          this.socketsForUser(viewerUserId, SocketRole.Player),
+          serializeCameraMessage(CameraMessageKind.TurnCredentials, {
+            iceServers: viewerTurn.iceServers,
+          }),
+        )
+      } else {
+        console.warn('WatchStart viewer TURN mint failed', viewerTurn.error)
+      }
+      if (publisherTurn.ok) {
+        broadcast(
+          this.socketsForUser(publisherUserId),
+          serializeCameraMessage(CameraMessageKind.TurnCredentials, {
+            iceServers: publisherTurn.iceServers,
+          }),
+        )
+      } else {
+        console.warn('WatchStart publisher TURN mint failed', publisherTurn.error)
+      }
+    } catch (error) {
+      console.warn('WatchStart TURN mint crashed', error)
+    }
+  }
+
+  private sendCameraError(socket: WebSocket, code: CommandErrorCode, message: string, id?: string) {
+    socket.send(serializeErrorMessage(commandFailure(code, message), id))
+  }
+
+  private opponentUserId(userId: string): string | null {
+    const state = loadPublicMatchState(this.ctx.storage.sql)
+    return state?.players.find((player) => player.userId !== userId)?.userId ?? null
+  }
+
+  private async acceptCameraSocket(token: string): Promise<Response> {
+    const sql = this.ctx.storage.sql
+
+    if (!this.isCameraAllowed()) {
+      return new Response('Camera is not available', { status: 409 })
+    }
+
+    const ownerUserId = redeemPairingToken(sql, token, Date.now())
+
+    if (ownerUserId === null || findPlayer(sql, ownerUserId) === null) {
+      return new Response('Invalid pairing token', { status: 403 })
+    }
+
+    const cameraId = crypto.randomUUID()
+    const pair = new WebSocketPair()
+    const [client, server] = Object.values(pair)
+    this.ctx.acceptWebSocket(server)
+    server.serializeAttachment({ role: SocketRole.Camera, userId: ownerUserId, cameraId })
+
+    const turn = await mintTurnIceServers(this.env)
+    const iceServers = turn.ok ? turn.iceServers : []
+    const state = loadPublicMatchState(sql)
+
+    server.send(
+      serializeCameraMessage(CameraMessageKind.CameraLinked, {
+        cameraId,
+        userId: ownerUserId,
+        opponentUserId: this.opponentUserId(ownerUserId),
+        iceServers,
+        activePlayerId: state?.activePlayerId ?? null,
+      }),
+    )
+    broadcast(
+      this.socketsForUser(ownerUserId, SocketRole.Player),
+      serializeCameraMessage(CameraMessageKind.CameraLinked, { cameraId, userId: ownerUserId }),
+    )
+
+    return new Response(null, { status: 101, webSocket: client })
+  }
+
+  private handleCameraSocketClosed(
+    socket: WebSocket,
+    userId: string,
+    cameraId: string | null,
+  ): void {
+    const sql = this.ctx.storage.sql
+    const stillLinked = this.cameraSockets(userId).some(
+      (openSocket) =>
+        openSocket !== socket && readSocketIdentity(openSocket)?.cameraId === cameraId,
+    )
+
+    if (cameraId === null || stillLinked || readConfirmedCameraId(sql, userId) !== cameraId) {
+      return
+    }
+
+    this.clearConfirmedAndNotify(userId, CameraEndReason.CameraDisconnected)
+  }
+
+  private clearConfirmedAndNotify(userId: string, reason: CameraEndReason): void {
+    const sql = this.ctx.storage.sql
+    const opponentId = this.opponentUserId(userId)
+    clearConfirmedCamera(sql, userId)
+
+    const ended = serializeCameraMessage(CameraMessageKind.CameraEnded, { userId, reason })
+
+    for (const target of [userId, opponentId]) {
+      if (target !== null) {
+        broadcast(this.socketsForUser(target), ended)
+      }
+    }
+
+    this.sendPresence(this.playerSockets())
+  }
+
+  /** Clears camera state, closes camera sockets, and notifies peers once the match is not active+sync. */
+  private cleanupCameraIfInactive(state: PublicMatchState): void {
+    if (state.status === MatchStatus.Active && state.playMode === PlayMode.Synchronous) {
+      return
+    }
+
+    const sql = this.ctx.storage.sql
+    const cameraSockets = this.cameraSockets()
+
+    if (!hasCameraData(sql) && cameraSockets.length === 0) {
+      return
+    }
+
+    let reason = CameraEndReason.MatchNotActive
+
+    if (TERMINAL_STATUSES.has(state.status)) {
+      reason = CameraEndReason.MatchEnded
+    } else if (state.playMode === PlayMode.Asynchronous) {
+      reason = CameraEndReason.PlayModeChanged
+    }
+
+    clearAllCameraData(sql)
+    broadcast(
+      this.ctx.getWebSockets(),
+      serializeCameraMessage(CameraMessageKind.CameraEnded, { reason }),
+    )
+
+    for (const socket of cameraSockets) {
+      socket.close(CAMERA_CLOSE_CODE, 'camera ended')
+    }
+
+    this.sendPresence(this.playerSockets())
+  }
+
+  private handleCameraMessage(
+    socket: WebSocket,
+    identity: NonNullable<ReturnType<typeof readSocketIdentity>>,
+    raw: Record<string, unknown>,
+  ): void {
+    const sql = this.ctx.storage.sql
+    const id = typeof raw.id === 'string' ? raw.id : undefined
+    const message: CameraMessage | null = parseCameraMessage(raw)
+
+    if (message === null) {
+      this.sendCameraError(socket, CommandErrorCode.Invalid, 'Invalid camera message', id)
+      return
+    }
+
+    if (!this.isCameraAllowed()) {
+      this.sendCameraError(socket, CommandErrorCode.Invalid, 'Camera is not available', id)
+      return
+    }
+
+    const userId = identity.userId
+
+    if (findPlayer(sql, userId) === null) {
+      this.sendCameraError(socket, CommandErrorCode.Unauthorized, 'Not a member of this match', id)
+      return
+    }
+
+    const isSignaling =
+      message.kind === CameraMessageKind.WebrtcOffer ||
+      message.kind === CameraMessageKind.WebrtcAnswer ||
+      message.kind === CameraMessageKind.WebrtcIce
+
+    if (identity.role === SocketRole.Camera && !isSignaling) {
+      this.sendCameraError(socket, CommandErrorCode.Forbidden, 'Camera sockets can only signal', id)
+      return
+    }
+
+    switch (message.kind) {
+      case CameraMessageKind.AnnounceConfirmed:
+        setConfirmedCamera(sql, userId, message.cameraId)
+        this.sendPresence(this.playerSockets())
+        return
+      case CameraMessageKind.ClearConfirmed:
+        this.clearConfirmedAndNotify(userId, CameraEndReason.CameraCleared)
+        return
+      case CameraMessageKind.WatchStart: {
+        const opponentId = this.opponentUserId(userId)
+
+        if (opponentId === null || readConfirmedCameraId(sql, opponentId) === null) {
+          this.sendCameraError(socket, CommandErrorCode.Conflict, 'Opponent has no camera', id)
+          return
+        }
+
+        setViewerWatching(sql, userId, true)
+        broadcast(
+          this.socketsForUser(opponentId),
+          serializeCameraMessage(CameraMessageKind.WatchStart, { fromUserId: userId }),
+        )
+        this.sendPresence(this.playerSockets())
+
+        // Mint in the background so an immediately-following webrtc_offer is not
+        // blocked behind two Cloudflare TURN round-trips (clients also HTTP-mint).
+        void this.pushWatchTurnCredentials(userId, opponentId)
+        return
+      }
+      case CameraMessageKind.WatchStop: {
+        const opponentId = this.opponentUserId(userId)
+        setViewerWatching(sql, userId, false)
+
+        if (opponentId !== null) {
+          broadcast(
+            this.socketsForUser(opponentId),
+            serializeCameraMessage(CameraMessageKind.WatchStop, { fromUserId: userId }),
+          )
+        }
+
+        this.sendPresence(this.playerSockets())
+        return
+      }
+      case CameraMessageKind.CreatePairing: {
+        const pairing = createPairingToken(sql, userId, Date.now())
+        socket.send(serializeCameraMessage(CameraMessageKind.PairingCreated, { ...pairing }))
+        return
+      }
+      case CameraMessageKind.WebrtcOffer:
+      case CameraMessageKind.WebrtcAnswer:
+      case CameraMessageKind.WebrtcIce:
+        this.routeSignaling(socket, identity, message, id)
+        return
+      default:
+        this.sendCameraError(socket, CommandErrorCode.Invalid, 'Invalid camera message', id)
+    }
+  }
+
+  private routeSignaling(
+    socket: WebSocket,
+    identity: NonNullable<ReturnType<typeof readSocketIdentity>>,
+    message: Extract<
+      CameraMessage,
+      {
+        kind:
+          | CameraMessageKind.WebrtcOffer
+          | CameraMessageKind.WebrtcAnswer
+          | CameraMessageKind.WebrtcIce
+      }
+    >,
+    id: string | undefined,
+  ): void {
+    const sql = this.ctx.storage.sql
+    const senderId = identity.userId
+    const targetId = message.targetUserId
+    const opponentId = this.opponentUserId(senderId)
+
+    // Same-player preview: match browser ↔ own linked camera (STUN only on the clients).
+    const isSamePlayerPreview =
+      targetId === senderId &&
+      ((identity.role === SocketRole.Player && message.targetRole === SocketRole.Camera) ||
+        (identity.role === SocketRole.Camera &&
+          (message.targetRole === SocketRole.Player || message.targetRole === null)))
+
+    if (!isSamePlayerPreview && (opponentId === null || targetId !== opponentId)) {
+      this.sendCameraError(socket, CommandErrorCode.Forbidden, 'Target must be your opponent', id)
+      return
+    }
+
+    if (!isSamePlayerPreview) {
+      // Opponent path: one side must have agreed to watch, and the other must have a confirmed camera.
+      const senderWatching = isViewerWatching(sql, senderId)
+      const targetWatching = isViewerWatching(sql, targetId)
+      const publisherId = senderWatching ? targetId : targetWatching ? senderId : null
+
+      if (publisherId === null || readConfirmedCameraId(sql, publisherId) === null) {
+        this.sendCameraError(socket, CommandErrorCode.Conflict, 'No agreed camera session', id)
+        return
+      }
+    } else if (readConfirmedCameraId(sql, senderId) === null) {
+      this.sendCameraError(socket, CommandErrorCode.Conflict, 'No confirmed camera', id)
+      return
+    }
+
+    let targets: WebSocket[]
+
+    if (message.targetRole !== null) {
+      targets = this.socketsForUser(targetId, message.targetRole)
+    } else if (identity.role === SocketRole.Camera) {
+      // Camera sockets only talk to the owning player tab.
+      targets = this.socketsForUser(targetId, SocketRole.Player)
+    } else if (isSamePlayerPreview) {
+      targets = this.socketsForUser(targetId, SocketRole.Camera)
+    } else {
+      // Opponent watch: fan out to the match tab AND any linked camera phone.
+      // Preferring only the camera socket dropped offers when a stale/linked
+      // socket existed, leaving the viewer stuck on have-local-offer.
+      const playerSockets = this.socketsForUser(targetId, SocketRole.Player)
+      const cameraSockets = this.socketsForUser(targetId, SocketRole.Camera)
+      targets = [...playerSockets, ...cameraSockets]
+    }
+
+    if (targets.length === 0) {
+      this.sendCameraError(socket, CommandErrorCode.Conflict, 'Peer is not connected', id)
+      return
+    }
+
+    const payload =
+      message.kind === CameraMessageKind.WebrtcIce
+        ? { candidate: message.candidate }
+        : { sdp: message.sdp }
+
+    broadcast(
+      targets,
+      serializeCameraMessage(message.kind, {
+        fromUserId: senderId,
+        fromRole: identity.role,
+        ...payload,
+      }),
+    )
+  }
+
   private closeSocketsForUser(userId: string): void {
     for (const socket of this.ctx.getWebSockets()) {
-      if (readSocketUserId(socket) === userId) {
+      if (readSocketIdentity(socket)?.userId === userId) {
         socket.close(4000, 'left')
       }
     }
@@ -769,7 +1239,16 @@ export class MatchObject extends DurableObject<Env> {
     const publishIndex = options.publishIndex !== false
 
     if (state !== null) {
-      broadcast(this.ctx.getWebSockets(), serializeStateMessage(state))
+      this.cleanupCameraIfInactive(state)
+      broadcast(this.playerSockets(), serializeStateMessage(state))
+      broadcast(
+        this.cameraSockets(),
+        serializeCameraMessage(CameraMessageKind.TurnUpdate, {
+          activePlayerId: state.activePlayerId,
+          matchStatus: state.status,
+          playMode: state.playMode,
+        }),
+      )
 
       if (publishIndex) {
         markIndexSyncPending(sql, state.version)

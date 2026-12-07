@@ -21,3 +21,14 @@ export const computeIndexSyncRetryDelayMs = (retryCount: number): number =>
   Math.min(INDEX_SYNC_RETRY_MAX_MS, INDEX_SYNC_RETRY_BASE_MS * 2 ** Math.max(retryCount - 1, 0))
 
 export const MATCH_USER_HEADER = 'x-match-user-id'
+
+/** Set only on the internal camera-socket redeem request; stripped from client requests. */
+export const MATCH_CAMERA_TOKEN_HEADER = 'x-match-camera-token'
+
+export const CAMERA_PAIRING_TTL_MS = 2 * 60 * 1000
+
+export const CAMERA_MESSAGE_MAX_CHARS = 32 * 1024
+
+export const CAMERA_CLOSE_CODE = 4001
+
+export const TURN_CREDENTIAL_TTL_SECONDS = 2 * 60 * 60

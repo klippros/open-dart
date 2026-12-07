@@ -137,6 +137,25 @@ export const migrateMatchSchema = (sql: SqlStorage): void => {
     sql.exec('ALTER TABLE match_state ADD COLUMN index_sync_retry_count INTEGER NOT NULL DEFAULT 0')
     sql.exec('INSERT INTO _sql_schema_migrations (id, applied_at) VALUES (5, ?)', Date.now())
   }
+
+  if (version < 6) {
+    sql.exec(`
+      CREATE TABLE match_camera (
+        user_id TEXT PRIMARY KEY,
+        confirmed_camera_id TEXT,
+        viewer_watching_opponent INTEGER NOT NULL DEFAULT 0
+      )
+    `)
+    sql.exec(`
+      CREATE TABLE camera_pairing (
+        token TEXT PRIMARY KEY,
+        owner_user_id TEXT NOT NULL,
+        expires_at INTEGER NOT NULL,
+        used_at INTEGER
+      )
+    `)
+    sql.exec('INSERT INTO _sql_schema_migrations (id, applied_at) VALUES (6, ?)', Date.now())
+  }
 }
 
 export const markIndexSyncPending = (sql: SqlStorage, version: number): void => {
