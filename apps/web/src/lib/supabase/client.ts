@@ -1,9 +1,9 @@
 import { createClient } from '@supabase/supabase-js'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { readEnvironmentVariable } from '../env'
+import { readEnvironmentVariable, resolveBrowserServiceUrl } from '../env'
 
-const supabaseUrl = readEnvironmentVariable(import.meta.env.VITE_SUPABASE_URL)
-const supabaseAnonKey = readEnvironmentVariable(import.meta.env.VITE_SUPABASE_ANON_KEY)
+export const supabaseUrl = resolveBrowserServiceUrl(import.meta.env.VITE_SUPABASE_URL)
+export const supabaseAnonKey = readEnvironmentVariable(import.meta.env.VITE_SUPABASE_ANON_KEY)
 
 export const isSupabaseConfigured = supabaseUrl !== undefined && supabaseAnonKey !== undefined
 
