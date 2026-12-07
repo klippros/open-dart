@@ -61,7 +61,6 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
   const [draftZoom, setDraftZoom] = useState(CAMERA_ZOOM_MIN)
   const [privacyNoticeAccepted, setPrivacyNoticeAccepted] = useState(false)
   const [previewError, setPreviewError] = useState<string | null>(null)
-  const [peerConnectionStatus, setPeerConnectionStatus] = useState<string | null>(null)
   /** Confirmed local capture used for the outbound WebRTC track. */
   const [liveStream, setLiveStream] = useState<MediaStream | null>(null)
   /** Menu-only capture while drafting a different local device. */
@@ -188,7 +187,6 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
       connection.close()
     }
     setOpponentRemoteStream(null)
-    setPeerConnectionStatus(null)
   }, [resetOpponentIceBuffer])
 
   const closeSamePlayerPeer = useCallback(() => {
@@ -546,9 +544,10 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
   }, [])
 
   const publishPeerStatus = useCallback((connection: RTCPeerConnection, note?: string) => {
-    const status = formatPeerConnectionStatus(connection)
-    setPeerConnectionStatus(note === undefined ? status : `${status} · ${note}`)
-    logCameraWebRtc('peer-state', { status, note })
+    logCameraWebRtc('peer-state', {
+      status: formatPeerConnectionStatus(connection),
+      note,
+    })
   }, [])
 
   const adoptOpponentRemoteStream = useCallback(
@@ -585,7 +584,6 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
       })
       setOpponentRemoteStream(stream)
       setPreviewError(null)
-      setPeerConnectionStatus(null)
       return true
     },
     [],
@@ -627,7 +625,6 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
         })
         setOpponentRemoteStream(stream ?? new MediaStream([event.track]))
         setPreviewError(null)
-        setPeerConnectionStatus(null)
       }
 
       connection.onconnectionstatechange = () => {
@@ -701,9 +698,6 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
         relayOnly: opponentRelayOnlyRef.current,
         opponentUserId: session.opponentUserId,
       })
-      setPeerConnectionStatus(
-        `minted ${summarizeIceServers(iceServers)} · relayOnly=${String(opponentRelayOnlyRef.current)}`,
-      )
       const connection = createPeerConnection(PeerPathKind.OpponentRelay, iceServers)
       opponentPcRef.current = connection
       wireOpponentConnection(connection, session.opponentUserId)
@@ -1132,11 +1126,6 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
             kind: message.kind,
             message: error instanceof Error ? error.message : String(error),
           })
-          setPeerConnectionStatus(
-            `handler failed on ${message.kind}: ${
-              error instanceof Error ? error.message : String(error)
-            }`,
-          )
         }
       }
     })()
@@ -1194,7 +1183,6 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
       linkedPreviewStream,
       croppedTrack,
       previewError,
-      peerConnectionStatus,
       privacyNoticeAccepted,
       setPrivacyNoticeAccepted,
       refreshDevices,
@@ -1228,7 +1216,6 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
       linkedPreviewStream,
       croppedTrack,
       previewError,
-      peerConnectionStatus,
       privacyNoticeAccepted,
       refreshDevices,
       opponentCameraAvailable,

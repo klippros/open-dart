@@ -1,4 +1,4 @@
-import { Box, IconButton, Stack } from '@chakra-ui/react'
+import { Box, IconButton, Spinner, Stack } from '@chakra-ui/react'
 import { faXmark } from '@fortawesome/free-solid-svg-icons'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { useEffect, useRef } from 'react'
@@ -10,8 +10,6 @@ export interface OpponentCameraViewProps {
   stream: MediaStream | null
   /** Hard failure text (shown in red). */
   statusMessage?: string | null
-  /** Non-error progress while stream is still null (ICE/signaling). */
-  connectingDetail?: string | null
   undoDisabled: boolean
   onUndo: () => void
   onStopWatching: () => void
@@ -21,7 +19,6 @@ export interface OpponentCameraViewProps {
 export const OpponentCameraView = ({
   stream,
   statusMessage = null,
-  connectingDetail = null,
   undoDisabled,
   onUndo,
   onStopWatching,
@@ -93,15 +90,19 @@ export const OpponentCameraView = ({
               justifyContent="center"
               px={4}
               textAlign="center"
-              color={statusMessage !== null ? 'red.300' : 'whiteAlpha.600'}
+              color={statusMessage !== null ? 'red.300' : 'whiteAlpha.700'}
               fontSize="sm"
               pointerEvents="none"
-              whiteSpace="pre-wrap"
+              role="status"
             >
-              {statusMessage ??
-                (connectingDetail !== null && connectingDetail !== ''
-                  ? `Connecting…\n${connectingDetail}`
-                  : 'Connecting…')}
+              {statusMessage ?? (
+                <Spinner
+                  size="md"
+                  color="whiteAlpha.800"
+                  borderWidth="2px"
+                  aria-label="Connecting"
+                />
+              )}
             </Box>
           ) : null}
           <IconButton

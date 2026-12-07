@@ -112,7 +112,6 @@ export const OnlineMatchPlayBoard = ({
     watchingOpponent,
     setWatchingOpponent,
     opponentRemoteStream,
-    peerConnectionStatus,
     previewError: cameraPreviewError,
   } = useMatchCamera()
   const bindMatchSessionRef = useRef(bindMatchSession)
@@ -1086,7 +1085,6 @@ export const OnlineMatchPlayBoard = ({
     <OpponentCameraView
       stream={opponentRemoteStream}
       statusMessage={cameraPreviewError}
-      connectingDetail={import.meta.env.DEV ? peerConnectionStatus : null}
       undoDisabled={undoDisabled}
       onUndo={undo}
       onStopWatching={() => {

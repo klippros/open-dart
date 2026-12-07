@@ -44,8 +44,6 @@ export interface MatchCameraContextValue {
   linkedPreviewStream: MediaStream | null
   croppedTrack: MediaStreamTrack | null
   previewError: string | null
-  /** Live ICE/signaling progress while opponentRemoteStream is still null. */
-  peerConnectionStatus: string | null
   privacyNoticeAccepted: boolean
   setPrivacyNoticeAccepted: (accepted: boolean) => void
   /** Pass `requestPermission: true` only when the camera menu is open. */
