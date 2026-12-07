@@ -28,7 +28,9 @@ export const MatchCameraMenuContent = () => {
     setPendingDeviceId,
     confirmedSource,
     confirmPendingLocal,
+    applyCameraDraft,
     clearConfirmed,
+    draftDirty,
     zoom,
     setZoom,
     canvasRef,
@@ -61,13 +63,19 @@ export const MatchCameraMenuContent = () => {
       (confirmedSource.kind === MatchCameraSourceKind.Linked &&
         (selectingExternal || confirmedSource.id === pendingDeviceId)))
 
-  const canStartLocal =
-    selectingLocal &&
-    !pendingIsConfirmed &&
-    localDevices.some(
-      (device) =>
-        device.deviceId === pendingDeviceId && device.status === CameraDeviceStatus.Available,
-    )
+  const pendingLocalAvailable = localDevices.some(
+    (device) =>
+      device.deviceId === pendingDeviceId && device.status === CameraDeviceStatus.Available,
+  )
+
+  const canStartLocal = selectingLocal && !pendingIsConfirmed && pendingLocalAvailable
+
+  const canApplyDraft =
+    draftDirty &&
+    (pendingIsConfirmed ||
+      (selectingLocal && pendingLocalAvailable) ||
+      selectingLinked ||
+      (selectingExternal && confirmedSource?.kind === MatchCameraSourceKind.Linked))
 
   useEffect(() => {
     void refreshDevices({ requestPermission: true })
@@ -89,7 +97,16 @@ export const MatchCameraMenuContent = () => {
     setPendingDeviceId(value)
   }
 
-  const onStartStreaming = () => {
+  const onPrimaryAction = () => {
+    if (draftDirty) {
+      if (!canApplyDraft) {
+        return
+      }
+      setPrivacyNoticeAccepted(true)
+      void applyCameraDraft()
+      return
+    }
+
     if (confirmedSource !== null && pendingIsConfirmed) {
       clearConfirmed()
       return
@@ -102,6 +119,14 @@ export const MatchCameraMenuContent = () => {
     setPrivacyNoticeAccepted(true)
     void confirmPendingLocal()
   }
+
+  const primaryDisabled = draftDirty ? !canApplyDraft : !pendingIsConfirmed && !canStartLocal
+
+  const primaryLabel = draftDirty
+    ? 'Apply changes'
+    : pendingIsConfirmed
+      ? 'Stop streaming'
+      : 'Start streaming'
 
   const selectValue =
     pendingDeviceId ??
@@ -216,12 +241,8 @@ export const MatchCameraMenuContent = () => {
         </Text>
       ) : null}
 
-      <Button
-        colorPalette="blue"
-        disabled={!pendingIsConfirmed && !canStartLocal}
-        onClick={onStartStreaming}
-      >
-        {pendingIsConfirmed ? 'Stop streaming' : 'Start streaming'}
+      <Button colorPalette="blue" disabled={primaryDisabled} onClick={onPrimaryAction}>
+        {primaryLabel}
       </Button>
     </Stack>
   )

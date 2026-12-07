@@ -27,7 +27,12 @@ export interface MatchCameraContextValue {
   setPendingDeviceId: (deviceId: string | null) => void
   confirmedSource: MatchCameraConfirmedSource | null
   confirmPendingLocal: () => Promise<void>
+  /** Promote menu drafts (device/zoom) to the live outbound stream. */
+  applyCameraDraft: () => Promise<void>
   clearConfirmed: () => void
+  /** True when menu device/zoom drafts differ from the live confirmed settings. */
+  draftDirty: boolean
+  /** Draft zoom edited in the menu (not sent until Apply / Start). */
   zoom: number
   setZoom: (zoom: number) => void
   streamStatus: CameraStreamStatus

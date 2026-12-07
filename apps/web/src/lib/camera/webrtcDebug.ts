@@ -101,7 +101,8 @@ export const describeSelectedCandidatePair = async (
     const local = localId === null ? undefined : candidates.get(localId)
     const remote = remoteId === null ? undefined : candidates.get(remoteId)
     const localType = local === undefined ? '?' : (readStringField(local, 'candidateType') ?? '?')
-    const remoteType = remote === undefined ? '?' : (readStringField(remote, 'candidateType') ?? '?')
+    const remoteType =
+      remote === undefined ? '?' : (readStringField(remote, 'candidateType') ?? '?')
     const pairState = readStringField(pair, 'state') ?? '?'
     return `pair ${pairState} local=${localType} remote=${remoteType}`
   } catch {
