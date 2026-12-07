@@ -10,10 +10,15 @@ import {
 } from './selectExactDevice'
 
 describe('buildExactVideoConstraints', () => {
-  it('requests video with an exact deviceId and no audio', () => {
+  it('requests video with an exact deviceId, ideal size/fps, and no audio', () => {
     expect(buildExactVideoConstraints('cam-1')).toEqual({
       audio: false,
-      video: { deviceId: { exact: 'cam-1' } },
+      video: {
+        deviceId: { exact: 'cam-1' },
+        width: { ideal: 1280 },
+        height: { ideal: 720 },
+        frameRate: { ideal: 15 },
+      },
     })
   })
 })

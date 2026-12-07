@@ -8,10 +8,6 @@ export enum CameraMessageKind {
   WebrtcIce = 'webrtc_ice',
   CameraEnded = 'camera_ended',
   Presence = 'presence',
-  CreatePairing = 'create_pairing',
-  PairingCreated = 'pairing_created',
-  CameraLinked = 'camera_linked',
-  TurnUpdate = 'turn_update',
   TurnCredentials = 'turn_credentials',
 }
 
@@ -29,6 +25,12 @@ export enum CameraEndReason {
   StreamLimit = 'stream_limit',
 }
 
+/** Reject oversized SDP before it hits the main thread / WebRTC. */
+export const MAX_SDP_CHARS = 16 * 1024
+
+/** Reject oversized ICE candidate strings. */
+export const MAX_ICE_CANDIDATE_CHARS = 2 * 1024
+
 export interface CameraPresenceEntry {
   userId: string
   cameraId: string
@@ -40,7 +42,6 @@ export type OutgoingCameraMessage =
   | { kind: CameraMessageKind.ClearConfirmed }
   | { kind: CameraMessageKind.WatchStart }
   | { kind: CameraMessageKind.WatchStop }
-  | { kind: CameraMessageKind.CreatePairing }
   | {
       kind: CameraMessageKind.WebrtcOffer | CameraMessageKind.WebrtcAnswer
       targetUserId: string
@@ -82,21 +83,6 @@ export type IncomingCameraMessage =
       kind: CameraMessageKind.CameraEnded
       reason: CameraEndReason
       userId?: string
-    }
-  | { kind: CameraMessageKind.PairingCreated; token: string; expiresAt: number }
-  | {
-      kind: CameraMessageKind.CameraLinked
-      cameraId: string
-      userId: string
-      opponentUserId?: string
-      iceServers?: RTCIceServer[]
-      activePlayerId?: string | null
-    }
-  | {
-      kind: CameraMessageKind.TurnUpdate
-      activePlayerId: string | null
-      matchStatus?: string
-      playMode?: string
     }
   | { kind: CameraMessageKind.TurnCredentials; iceServers: RTCIceServer[] }
 
@@ -180,6 +166,9 @@ export const parseIncomingCameraMessage = (raw: unknown): IncomingCameraMessage 
       ) {
         return null
       }
+      if (raw.sdp.length === 0 || raw.sdp.length > MAX_SDP_CHARS) {
+        return null
+      }
       if (!isCameraSocketRole(raw.fromRole)) {
         return null
       }
@@ -202,6 +191,9 @@ export const parseIncomingCameraMessage = (raw: unknown): IncomingCameraMessage 
         return null
       }
       if (typeof raw.candidate === 'string') {
+        if (raw.candidate.length > MAX_ICE_CANDIDATE_CHARS) {
+          return null
+        }
         return {
           kind: CameraMessageKind.WebrtcIce,
           fromUserId: raw.fromUserId,
@@ -213,14 +205,18 @@ export const parseIncomingCameraMessage = (raw: unknown): IncomingCameraMessage 
       if (!isRecord(raw.candidate)) {
         return null
       }
+      const candidateLine =
+        typeof raw.candidate.candidate === 'string' ? raw.candidate.candidate : undefined
+      if (candidateLine !== undefined && candidateLine.length > MAX_ICE_CANDIDATE_CHARS) {
+        return null
+      }
       return {
         kind: CameraMessageKind.WebrtcIce,
         fromUserId: raw.fromUserId,
         fromRole: raw.fromRole,
         watcherUserId: raw.watcherUserId,
         candidate: {
-          candidate:
-            typeof raw.candidate.candidate === 'string' ? raw.candidate.candidate : undefined,
+          candidate: candidateLine,
           sdpMid: typeof raw.candidate.sdpMid === 'string' ? raw.candidate.sdpMid : undefined,
           sdpMLineIndex:
             typeof raw.candidate.sdpMLineIndex === 'number'
@@ -241,35 +237,6 @@ export const parseIncomingCameraMessage = (raw: unknown): IncomingCameraMessage 
         kind: CameraMessageKind.CameraEnded,
         reason: raw.reason,
         userId: typeof raw.userId === 'string' ? raw.userId : undefined,
-      }
-    case 'pairing_created':
-      if (typeof raw.token !== 'string' || typeof raw.expiresAt !== 'number') {
-        return null
-      }
-      return { kind: CameraMessageKind.PairingCreated, token: raw.token, expiresAt: raw.expiresAt }
-    case 'camera_linked':
-      if (typeof raw.cameraId !== 'string' || typeof raw.userId !== 'string') {
-        return null
-      }
-      return {
-        kind: CameraMessageKind.CameraLinked,
-        cameraId: raw.cameraId,
-        userId: raw.userId,
-        opponentUserId: typeof raw.opponentUserId === 'string' ? raw.opponentUserId : undefined,
-        iceServers: readIceServers(raw.iceServers),
-        activePlayerId:
-          raw.activePlayerId === null
-            ? null
-            : typeof raw.activePlayerId === 'string'
-              ? raw.activePlayerId
-              : undefined,
-      }
-    case 'turn_update':
-      return {
-        kind: CameraMessageKind.TurnUpdate,
-        activePlayerId: typeof raw.activePlayerId === 'string' ? raw.activePlayerId : null,
-        matchStatus: typeof raw.matchStatus === 'string' ? raw.matchStatus : undefined,
-        playMode: typeof raw.playMode === 'string' ? raw.playMode : undefined,
       }
     case 'turn_credentials': {
       const iceServers = readIceServers(raw.iceServers)

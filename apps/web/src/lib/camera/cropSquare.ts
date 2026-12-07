@@ -1,5 +1,8 @@
-/** Output size for the cropped dartboard square sent to peers. */
+/** Max output size for the cropped dartboard square sent to peers. */
 export const CAMERA_OUTPUT_SIZE = 640
+
+/** Never upscale below this floor — tiny crops stay readable and cheap. */
+export const CAMERA_OUTPUT_MIN_SIZE = 240
 
 /** Frames per second for the crop canvas capture track. */
 export const CAMERA_OUTPUT_FPS = 10
@@ -10,6 +13,17 @@ export const CAMERA_MAX_BITRATE_BPS = 450_000
 /** Zoom 1 is the largest centered square; higher values shrink the source window. */
 export const CAMERA_ZOOM_MIN = 1
 export const CAMERA_ZOOM_MAX = 4
+
+/**
+ * Canvas / encode size for a crop window: never larger than the source square
+ * or CAMERA_OUTPUT_SIZE, and never smaller than CAMERA_OUTPUT_MIN_SIZE.
+ */
+export const resolveCropOutputSize = (sourceSide: number): number => {
+  if (!Number.isFinite(sourceSide) || sourceSide <= 0) {
+    return CAMERA_OUTPUT_MIN_SIZE
+  }
+  return Math.max(CAMERA_OUTPUT_MIN_SIZE, Math.min(CAMERA_OUTPUT_SIZE, Math.round(sourceSide)))
+}
 
 export interface CropSquareSource {
   width: number

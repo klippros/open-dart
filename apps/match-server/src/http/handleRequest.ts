@@ -6,13 +6,10 @@ import { joinMatch } from './joinMatch'
 import { releaseUserMatches } from './releaseUserMatches'
 import { issueMatchTicket, verifyMatchTicket } from '../auth/ticket'
 import { isUuid } from '../ids'
-import { MATCH_CAMERA_TOKEN_HEADER, MATCH_USER_HEADER } from '../match/constants'
-import { mintTurnIceServers } from './turnCredentials'
+import { MATCH_USER_HEADER } from '../match/constants'
 
 const matchTicketPath = /^\/v1\/matches\/([^/]+)\/ticket$/u
 const matchTurnPath = /^\/v1\/matches\/([^/]+)\/turn-credentials$/u
-const matchCameraPairingPath = /^\/v1\/matches\/([^/]+)\/camera-pairing$/u
-const matchCameraSocketPath = /^\/v1\/matches\/([^/]+)\/camera-ws$/u
 const matchSocketPath = /^\/v1\/matches\/([^/]+)\/ws$/u
 const matchJoinPath = /^\/v1\/matches\/([^/]+)\/join$/u
 const releaseUserMatchesPath = /^\/v1\/admin\/users\/([^/]+)\/release-matches$/u
@@ -81,69 +78,24 @@ const issueTurnCredentials = async (
     return jsonResponse(request, { error: 'match_not_active' }, 409)
   }
 
-  const minted = await mintTurnIceServers(env)
+  if (inspection.kind === 'camera_required') {
+    return jsonResponse(request, { error: 'camera_required' }, 409)
+  }
+
+  const minted = await env.MATCH.getByName(matchId).mintParticipantTurn(access.userId)
 
   if (!minted.ok) {
-    return jsonResponse(request, { error: minted.error }, minted.status)
+    if (minted.code === 'rate_limited') {
+      return jsonResponse(request, { error: 'rate_limited' }, 429)
+    }
+    if (minted.code === 'camera_required') {
+      return jsonResponse(request, { error: 'camera_required' }, 409)
+    }
+    const status = minted.code === 'turn_not_configured' ? 503 : 502
+    return jsonResponse(request, { error: minted.code }, status)
   }
 
   return jsonResponse(request, { iceServers: minted.iceServers })
-}
-
-const issueCameraPairing = async (
-  request: Request,
-  env: Env,
-  matchId: string,
-): Promise<Response> => {
-  const access = await readAccessUserId(request, {
-    jwtSecret: env.SUPABASE_JWT_SECRET,
-    supabaseUrl: env.SUPABASE_URL,
-  })
-
-  if (!access.ok) {
-    return jsonResponse(request, { error: access.error }, 401)
-  }
-
-  const inspection = await env.MATCH.getByName(matchId).inspectForTicket(access.userId)
-
-  if (inspection.kind === 'missing') {
-    return jsonResponse(request, { error: 'not_found' }, 404)
-  }
-
-  if (inspection.kind === 'forbidden') {
-    return jsonResponse(request, { error: 'forbidden' }, 403)
-  }
-
-  const pairing = await env.MATCH.getByName(matchId).createCameraPairing(access.userId)
-
-  if (!pairing.ok) {
-    return jsonResponse(request, { error: 'match_not_active' }, 409)
-  }
-
-  return jsonResponse(request, { token: pairing.token, expiresAt: pairing.expiresAt })
-}
-
-/** Redeems a single-use pairing token for a camera-role socket. No Supabase credentials involved. */
-const acceptCameraSocket = (
-  request: Request,
-  env: Env,
-  matchId: string,
-): Promise<Response> | Response => {
-  if (request.headers.get('Upgrade') !== 'websocket') {
-    return jsonResponse(request, { error: 'expected_websocket' }, 426)
-  }
-
-  const token = new URL(request.url).searchParams.get('token')
-
-  if (token === null || token.length === 0) {
-    return jsonResponse(request, { error: 'missing_token' }, 401)
-  }
-
-  const headers = new Headers(request.headers)
-  headers.delete(MATCH_USER_HEADER)
-  headers.set(MATCH_CAMERA_TOKEN_HEADER, token)
-
-  return env.MATCH.getByName(matchId).fetch(new Request(request, { headers }))
 }
 
 const acceptMatchSocket = async (
@@ -185,7 +137,6 @@ const acceptMatchSocket = async (
 
   const headers = new Headers(request.headers)
   headers.set(MATCH_USER_HEADER, ticket.userId)
-  headers.delete(MATCH_CAMERA_TOKEN_HEADER)
 
   return env.MATCH.getByName(matchId).fetch(
     new Request(request, {
@@ -254,26 +205,6 @@ export const handleRequest = async (request: Request, env: Env): Promise<Respons
     }
 
     return issueTurnCredentials(request, env, turnMatchId)
-  }
-
-  const pairingMatchId = readMatchId(url.pathname, matchCameraPairingPath)
-
-  if (pairingMatchId !== null) {
-    if (request.method !== 'POST') {
-      return jsonResponse(request, { error: 'method_not_allowed' }, 405)
-    }
-
-    return issueCameraPairing(request, env, pairingMatchId)
-  }
-
-  const cameraSocketMatchId = readMatchId(url.pathname, matchCameraSocketPath)
-
-  if (cameraSocketMatchId !== null) {
-    if (request.method !== 'GET') {
-      return jsonResponse(request, { error: 'method_not_allowed' }, 405)
-    }
-
-    return acceptCameraSocket(request, env, cameraSocketMatchId)
   }
 
   const socketMatchId = readMatchId(url.pathname, matchSocketPath)

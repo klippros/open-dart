@@ -104,3 +104,38 @@ export const mintTurnIceServers = async (env: Env): Promise<MintTurnResult> => {
 
   return { ok: true, iceServers }
 }
+
+export const extractTurnUsernames = (iceServers: IceServer[]): string[] => {
+  const usernames: string[] = []
+  for (const entry of iceServers) {
+    if (typeof entry.username === 'string' && entry.username.length > 0) {
+      usernames.push(entry.username)
+    }
+  }
+  return usernames
+}
+
+/** Best-effort revoke; failures are ignored. */
+export const revokeTurnUsername = async (env: Env, username: string): Promise<void> => {
+  const keyId = env.TURN_KEY_ID as string | undefined
+  const apiToken = env.TURN_API_TOKEN as string | undefined
+
+  if (keyId === undefined || keyId === '' || apiToken === undefined || apiToken === '') {
+    return
+  }
+
+  try {
+    const response = await fetch(
+      `https://rtc.live.cloudflare.com/v1/turn/keys/${encodeURIComponent(keyId)}/credentials/${encodeURIComponent(username)}/revoke`,
+      {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${apiToken}` },
+      },
+    )
+    if (!response.ok && response.status !== 204) {
+      // Ignore revoke failures (credential may already be expired).
+    }
+  } catch {
+    // Ignore network errors during revoke.
+  }
+}

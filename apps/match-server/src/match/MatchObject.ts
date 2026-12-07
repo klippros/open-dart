@@ -11,7 +11,6 @@ import {
   clearConfirmedCamera,
   CameraEndReason,
   CameraMessageKind,
-  createPairingToken,
   earliestCameraLimitAt,
   hasCameraData,
   isViewerWatching,
@@ -20,19 +19,17 @@ import {
   parseCameraMessage,
   readConfirmedCameraId,
   readSocketIdentity,
-  redeemPairingToken,
   serializeCameraMessage,
   setConfirmedCamera,
   setViewerWatching,
   SocketRole,
 } from './camera'
-import type { CameraMessage, CameraPairing } from './camera'
+import type { CameraMessage } from './camera'
 import {
-  CAMERA_CLOSE_CODE,
   CAMERA_MESSAGE_MAX_CHARS,
   computeIndexSyncRetryDelayMs,
-  MATCH_CAMERA_TOKEN_HEADER,
   MATCH_USER_HEADER,
+  TURN_CREDENTIAL_TTL_SECONDS,
   WAITING_TIMEOUT_MS,
 } from './constants'
 import { publishMatchIndex } from './indexSync'
@@ -44,7 +41,20 @@ import {
   startAsync,
   withdrawCancel,
 } from './lifecycleCommands'
-import { mintTurnIceServers } from '../http/turnCredentials'
+import { mintTurnIceServers, revokeTurnUsername } from '../http/turnCredentials'
+import type { IceServer } from '../http/turnCredentials'
+import {
+  canMintTurnForUser,
+  clearAllTurnCredentials,
+  clearTurnCredentialsForUser,
+  countRecentTurnMints,
+  listTurnCredentialUserIds,
+  listTurnUsernamesForUser,
+  recordTurnMint,
+  shouldPushTurnMint,
+  storeTurnCredentials,
+  TURN_MINT_MAX_PER_WINDOW,
+} from './turnMint'
 import { completeFromPendingFinalization, persistCancelled, persistTerminal } from './matchPersist'
 import { correctVisit, finishMatch, recordDarts, recordVisitScore, undoVisit } from './playCommands'
 import {
@@ -91,8 +101,12 @@ const readSocketUserId = (socket: WebSocket): string | null => {
   return identity.userId
 }
 
-export type CameraPairingResult =
-  ({ ok: true } & CameraPairing) | { ok: false; code: CommandErrorCode; message: string }
+export type MintParticipantTurnResult =
+  | { ok: true; iceServers: IceServer[] }
+  | {
+      ok: false
+      code: 'rate_limited' | 'camera_required' | 'turn_not_configured' | 'turn_unavailable'
+    }
 
 export class MatchObject extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
@@ -209,25 +223,39 @@ export class MatchObject extends DurableObject<Env> {
       return inspection
     }
 
-    return this.isCameraAllowed() ? inspection : { kind: 'not_active' }
+    if (!this.isCameraAllowed()) {
+      return { kind: 'not_active' }
+    }
+
+    const sql = this.ctx.storage.sql
+    return canMintTurnForUser(sql, userId) ? inspection : { kind: 'camera_required' }
   }
 
-  createCameraPairing(userId: string): CameraPairingResult {
+  async mintParticipantTurn(userId: string): Promise<MintParticipantTurnResult> {
     const sql = this.ctx.storage.sql
 
-    if (findPlayer(sql, userId) === null) {
-      return {
-        ok: false,
-        code: CommandErrorCode.Unauthorized,
-        message: 'Not a member of this match',
-      }
+    if (!this.isCameraAllowed() || findPlayer(sql, userId) === null) {
+      return { ok: false, code: 'camera_required' }
     }
 
-    if (!this.isCameraAllowed()) {
-      return { ok: false, code: CommandErrorCode.Invalid, message: 'Camera is not available' }
+    if (!canMintTurnForUser(sql, userId)) {
+      return { ok: false, code: 'camera_required' }
     }
 
-    return { ok: true, ...createPairingToken(sql, userId, Date.now()) }
+    const now = Date.now()
+    if (countRecentTurnMints(sql, userId, now) >= TURN_MINT_MAX_PER_WINDOW) {
+      return { ok: false, code: 'rate_limited' }
+    }
+
+    const minted = await mintTurnIceServers(this.env)
+    if (!minted.ok) {
+      return { ok: false, code: minted.error }
+    }
+
+    recordTurnMint(sql, userId, now)
+    storeTurnCredentials(sql, userId, minted.iceServers, now, TURN_CREDENTIAL_TTL_SECONDS)
+
+    return { ok: true, iceServers: minted.iceServers }
   }
 
   /**
@@ -414,12 +442,6 @@ export class MatchObject extends DurableObject<Env> {
       return new Response('Expected WebSocket', { status: 426 })
     }
 
-    const cameraToken = request.headers.get(MATCH_CAMERA_TOKEN_HEADER)
-
-    if (cameraToken !== null) {
-      return this.acceptCameraSocket(cameraToken)
-    }
-
     const userId = request.headers.get(MATCH_USER_HEADER)
 
     if (userId === null || !isUuid(userId)) {
@@ -534,9 +556,7 @@ export class MatchObject extends DurableObject<Env> {
   async webSocketClose(socket: WebSocket, code: number, reason: string): Promise<void> {
     const identity = readSocketIdentity(socket)
 
-    if (identity?.role === SocketRole.Camera) {
-      this.handleCameraSocketClosed(socket, identity.userId, identity.cameraId)
-    } else if (identity !== null) {
+    if (identity !== null) {
       const userId = identity.userId
       const stillConnected = this.playerSockets().some(
         (openSocket) => openSocket !== socket && readSocketUserId(openSocket) === userId,
@@ -821,15 +841,6 @@ export class MatchObject extends DurableObject<Env> {
       .filter((socket) => readSocketIdentity(socket)?.role === SocketRole.Player)
   }
 
-  private cameraSockets(userId?: string): WebSocket[] {
-    return this.ctx.getWebSockets().filter((socket) => {
-      const identity = readSocketIdentity(socket)
-      return (
-        identity?.role === SocketRole.Camera && (userId === undefined || identity.userId === userId)
-      )
-    })
-  }
-
   private socketsForUser(userId: string, role?: SocketRole): WebSocket[] {
     return this.ctx.getWebSockets().filter((socket) => {
       const identity = readSocketIdentity(socket)
@@ -846,38 +857,61 @@ export class MatchObject extends DurableObject<Env> {
     )
   }
 
-  private async pushWatchTurnCredentials(
+  private async pushWatchTurnCredentialsIfNeeded(
     viewerUserId: string,
     publisherUserId: string,
   ): Promise<void> {
+    const sql = this.ctx.storage.sql
+    const now = Date.now()
+
     try {
-      const [viewerTurn, publisherTurn] = await Promise.all([
-        mintTurnIceServers(this.env),
-        mintTurnIceServers(this.env),
-      ])
-      if (viewerTurn.ok) {
-        broadcast(
-          this.socketsForUser(viewerUserId, SocketRole.Player),
-          serializeCameraMessage(CameraMessageKind.TurnCredentials, {
-            iceServers: viewerTurn.iceServers,
-          }),
-        )
-      } else {
-        console.warn('WatchStart viewer TURN mint failed', viewerTurn.error)
+      if (shouldPushTurnMint(sql, viewerUserId, now)) {
+        const viewerTurn = await this.mintParticipantTurn(viewerUserId)
+        if (viewerTurn.ok) {
+          broadcast(
+            this.socketsForUser(viewerUserId, SocketRole.Player),
+            serializeCameraMessage(CameraMessageKind.TurnCredentials, {
+              iceServers: viewerTurn.iceServers,
+            }),
+          )
+        } else if (viewerTurn.code !== 'rate_limited') {
+          console.warn('WatchStart viewer TURN mint failed', viewerTurn.code)
+        }
       }
-      if (publisherTurn.ok) {
-        broadcast(
-          this.socketsForUser(publisherUserId),
-          serializeCameraMessage(CameraMessageKind.TurnCredentials, {
-            iceServers: publisherTurn.iceServers,
-          }),
-        )
-      } else {
-        console.warn('WatchStart publisher TURN mint failed', publisherTurn.error)
+
+      if (shouldPushTurnMint(sql, publisherUserId, now)) {
+        const publisherTurn = await this.mintParticipantTurn(publisherUserId)
+        if (publisherTurn.ok) {
+          broadcast(
+            this.socketsForUser(publisherUserId, SocketRole.Player),
+            serializeCameraMessage(CameraMessageKind.TurnCredentials, {
+              iceServers: publisherTurn.iceServers,
+            }),
+          )
+        } else if (publisherTurn.code !== 'rate_limited') {
+          console.warn('WatchStart publisher TURN mint failed', publisherTurn.code)
+        }
       }
     } catch (error) {
       console.warn('WatchStart TURN mint crashed', error)
     }
+  }
+
+  private async revokeAndClearTurnForUser(userId: string): Promise<void> {
+    const sql = this.ctx.storage.sql
+    const usernames = listTurnUsernamesForUser(sql, userId)
+    for (const username of usernames) {
+      await revokeTurnUsername(this.env, username)
+    }
+    clearTurnCredentialsForUser(sql, userId)
+  }
+
+  private async revokeAllStoredTurnCredentials(): Promise<void> {
+    const sql = this.ctx.storage.sql
+    for (const userId of listTurnCredentialUserIds(sql)) {
+      await this.revokeAndClearTurnForUser(userId)
+    }
+    clearAllTurnCredentials(sql)
   }
 
   private sendCameraError(socket: WebSocket, code: CommandErrorCode, message: string, id?: string) {
@@ -887,64 +921,6 @@ export class MatchObject extends DurableObject<Env> {
   private opponentUserId(userId: string): string | null {
     const state = loadPublicMatchState(this.ctx.storage.sql)
     return state?.players.find((player) => player.userId !== userId)?.userId ?? null
-  }
-
-  private async acceptCameraSocket(token: string): Promise<Response> {
-    const sql = this.ctx.storage.sql
-
-    if (!this.isCameraAllowed()) {
-      return new Response('Camera is not available', { status: 409 })
-    }
-
-    const ownerUserId = redeemPairingToken(sql, token, Date.now())
-
-    if (ownerUserId === null || findPlayer(sql, ownerUserId) === null) {
-      return new Response('Invalid pairing token', { status: 403 })
-    }
-
-    const cameraId = crypto.randomUUID()
-    const pair = new WebSocketPair()
-    const [client, server] = Object.values(pair)
-    this.ctx.acceptWebSocket(server)
-    server.serializeAttachment({ role: SocketRole.Camera, userId: ownerUserId, cameraId })
-
-    const turn = await mintTurnIceServers(this.env)
-    const iceServers = turn.ok ? turn.iceServers : []
-    const state = loadPublicMatchState(sql)
-
-    server.send(
-      serializeCameraMessage(CameraMessageKind.CameraLinked, {
-        cameraId,
-        userId: ownerUserId,
-        opponentUserId: this.opponentUserId(ownerUserId),
-        iceServers,
-        activePlayerId: state?.activePlayerId ?? null,
-      }),
-    )
-    broadcast(
-      this.socketsForUser(ownerUserId, SocketRole.Player),
-      serializeCameraMessage(CameraMessageKind.CameraLinked, { cameraId, userId: ownerUserId }),
-    )
-
-    return new Response(null, { status: 101, webSocket: client })
-  }
-
-  private handleCameraSocketClosed(
-    socket: WebSocket,
-    userId: string,
-    cameraId: string | null,
-  ): void {
-    const sql = this.ctx.storage.sql
-    const stillLinked = this.cameraSockets(userId).some(
-      (openSocket) =>
-        openSocket !== socket && readSocketIdentity(openSocket)?.cameraId === cameraId,
-    )
-
-    if (cameraId === null || stillLinked || readConfirmedCameraId(sql, userId) !== cameraId) {
-      return
-    }
-
-    this.clearConfirmedAndNotify(userId, CameraEndReason.CameraDisconnected)
   }
 
   /**
@@ -1002,6 +978,7 @@ export class MatchObject extends DurableObject<Env> {
     const sql = this.ctx.storage.sql
     const opponentId = this.opponentUserId(userId)
     clearConfirmedCamera(sql, userId, Date.now())
+    void this.revokeAndClearTurnForUser(userId)
 
     const ended = serializeCameraMessage(CameraMessageKind.CameraEnded, { userId, reason })
 
@@ -1015,16 +992,15 @@ export class MatchObject extends DurableObject<Env> {
     this.scheduleCameraLimitDeadline()
   }
 
-  /** Clears camera state, closes camera sockets, and notifies peers once the match is not active+sync. */
+  /** Clears camera state and notifies peers once the match is not active+sync. */
   private cleanupCameraIfInactive(state: PublicMatchState): void {
     if (state.status === MatchStatus.Active && state.playMode === PlayMode.Synchronous) {
       return
     }
 
     const sql = this.ctx.storage.sql
-    const cameraSockets = this.cameraSockets()
 
-    if (!hasCameraData(sql) && cameraSockets.length === 0) {
+    if (!hasCameraData(sql) && listTurnCredentialUserIds(sql).length === 0) {
       return
     }
 
@@ -1038,14 +1014,11 @@ export class MatchObject extends DurableObject<Env> {
 
     clearAllCameraData(sql)
     deleteDeadline(sql, DeadlineKind.CameraLimit)
+    void this.revokeAllStoredTurnCredentials()
     broadcast(
       this.ctx.getWebSockets(),
       serializeCameraMessage(CameraMessageKind.CameraEnded, { reason }),
     )
-
-    for (const socket of cameraSockets) {
-      socket.close(CAMERA_CLOSE_CODE, 'camera ended')
-    }
 
     this.sendPresence(this.playerSockets())
   }
@@ -1076,13 +1049,13 @@ export class MatchObject extends DurableObject<Env> {
       return
     }
 
-    const isSignaling =
-      message.kind === CameraMessageKind.WebrtcOffer ||
-      message.kind === CameraMessageKind.WebrtcAnswer ||
-      message.kind === CameraMessageKind.WebrtcIce
-
-    if (identity.role === SocketRole.Camera && !isSignaling) {
-      this.sendCameraError(socket, CommandErrorCode.Forbidden, 'Camera sockets can only signal', id)
+    if (identity.role === SocketRole.Camera) {
+      this.sendCameraError(
+        socket,
+        CommandErrorCode.Forbidden,
+        'Camera sockets are not supported',
+        id,
+      )
       return
     }
 
@@ -1122,7 +1095,7 @@ export class MatchObject extends DurableObject<Env> {
 
         // Mint in the background so an immediately-following webrtc_offer is not
         // blocked behind two Cloudflare TURN round-trips (clients also HTTP-mint).
-        void this.pushWatchTurnCredentials(userId, opponentId)
+        void this.pushWatchTurnCredentialsIfNeeded(userId, opponentId)
         return
       }
       case CameraMessageKind.WatchStop: {
@@ -1137,11 +1110,6 @@ export class MatchObject extends DurableObject<Env> {
         }
 
         this.sendPresence(this.playerSockets())
-        return
-      }
-      case CameraMessageKind.CreatePairing: {
-        const pairing = createPairingToken(sql, userId, Date.now())
-        socket.send(serializeCameraMessage(CameraMessageKind.PairingCreated, { ...pairing }))
         return
       }
       case CameraMessageKind.WebrtcOffer:
@@ -1173,54 +1141,24 @@ export class MatchObject extends DurableObject<Env> {
     const targetId = message.targetUserId
     const opponentId = this.opponentUserId(senderId)
 
-    // Same-player preview: match browser ↔ own linked camera (STUN only on the clients).
-    const isSamePlayerPreview =
-      targetId === senderId &&
-      ((identity.role === SocketRole.Player && message.targetRole === SocketRole.Camera) ||
-        (identity.role === SocketRole.Camera &&
-          (message.targetRole === SocketRole.Player || message.targetRole === null)))
-
-    if (!isSamePlayerPreview && (opponentId === null || targetId !== opponentId)) {
+    if (opponentId === null || targetId !== opponentId) {
       this.sendCameraError(socket, CommandErrorCode.Forbidden, 'Target must be your opponent', id)
       return
     }
 
-    if (!isSamePlayerPreview) {
-      // Opponent path: watcherUserId identifies the watch leg; the other peer publishes.
-      const watcherId = message.watcherUserId
-      const publisherId =
-        watcherId === senderId ? targetId : watcherId === targetId ? senderId : null
+    const watcherId = message.watcherUserId
+    const publisherId = watcherId === senderId ? targetId : watcherId === targetId ? senderId : null
 
-      if (
-        publisherId === null ||
-        !isViewerWatching(sql, watcherId) ||
-        readConfirmedCameraId(sql, publisherId) === null
-      ) {
-        this.sendCameraError(socket, CommandErrorCode.Conflict, 'No agreed camera session', id)
-        return
-      }
-    } else if (readConfirmedCameraId(sql, senderId) === null) {
-      this.sendCameraError(socket, CommandErrorCode.Conflict, 'No confirmed camera', id)
+    if (
+      publisherId === null ||
+      !isViewerWatching(sql, watcherId) ||
+      readConfirmedCameraId(sql, publisherId) === null
+    ) {
+      this.sendCameraError(socket, CommandErrorCode.Conflict, 'No agreed camera session', id)
       return
     }
 
-    let targets: WebSocket[]
-
-    if (message.targetRole !== null) {
-      targets = this.socketsForUser(targetId, message.targetRole)
-    } else if (identity.role === SocketRole.Camera) {
-      // Camera sockets only talk to the owning player tab.
-      targets = this.socketsForUser(targetId, SocketRole.Player)
-    } else if (isSamePlayerPreview) {
-      targets = this.socketsForUser(targetId, SocketRole.Camera)
-    } else {
-      // Opponent watch: fan out to the match tab AND any linked camera phone.
-      // Preferring only the camera socket dropped offers when a stale/linked
-      // socket existed, leaving the viewer stuck on have-local-offer.
-      const playerSockets = this.socketsForUser(targetId, SocketRole.Player)
-      const cameraSockets = this.socketsForUser(targetId, SocketRole.Camera)
-      targets = [...playerSockets, ...cameraSockets]
-    }
+    const targets = this.socketsForUser(targetId, SocketRole.Player)
 
     if (targets.length === 0) {
       this.sendCameraError(socket, CommandErrorCode.Conflict, 'Peer is not connected', id)
@@ -1318,14 +1256,6 @@ export class MatchObject extends DurableObject<Env> {
     if (state !== null) {
       this.cleanupCameraIfInactive(state)
       broadcast(this.playerSockets(), serializeStateMessage(state))
-      broadcast(
-        this.cameraSockets(),
-        serializeCameraMessage(CameraMessageKind.TurnUpdate, {
-          activePlayerId: state.activePlayerId,
-          matchStatus: state.status,
-          playMode: state.playMode,
-        }),
-      )
 
       if (publishIndex) {
         markIndexSyncPending(sql, state.version)

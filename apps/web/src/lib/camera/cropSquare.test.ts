@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { CAMERA_ZOOM_MAX, CAMERA_ZOOM_MIN, resolveCenteredCropWindow } from './cropSquare'
+import {
+  CAMERA_OUTPUT_MIN_SIZE,
+  CAMERA_OUTPUT_SIZE,
+  CAMERA_ZOOM_MAX,
+  CAMERA_ZOOM_MIN,
+  resolveCenteredCropWindow,
+  resolveCropOutputSize,
+} from './cropSquare'
 
 describe('resolveCenteredCropWindow', () => {
   it('uses the largest centered square at zoom 1 for landscape', () => {
@@ -39,5 +46,24 @@ describe('resolveCenteredCropWindow', () => {
     expect(resolveCenteredCropWindow({ width: 800, height: 600 }, CAMERA_ZOOM_MAX + 2)).toEqual(
       resolveCenteredCropWindow({ width: 800, height: 600 }, CAMERA_ZOOM_MAX),
     )
+  })
+})
+
+describe('resolveCropOutputSize', () => {
+  it('never upscales past the source crop side or the 640 ceiling', () => {
+    const source = { width: 1280, height: 720 }
+    const zoomed = resolveCenteredCropWindow(source, 2)
+    expect(zoomed.sw).toBe(360)
+    expect(resolveCropOutputSize(zoomed.sw)).toBe(360)
+    expect(resolveCropOutputSize(zoomed.sw)).toBeLessThanOrEqual(CAMERA_OUTPUT_SIZE)
+    expect(resolveCropOutputSize(zoomed.sw)).toBeLessThanOrEqual(zoomed.sw)
+  })
+
+  it('caps a large source square at 640', () => {
+    expect(resolveCropOutputSize(720)).toBe(CAMERA_OUTPUT_SIZE)
+  })
+
+  it('floors tiny crops at the minimum', () => {
+    expect(resolveCropOutputSize(100)).toBe(CAMERA_OUTPUT_MIN_SIZE)
   })
 })

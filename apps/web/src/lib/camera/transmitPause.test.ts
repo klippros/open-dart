@@ -89,4 +89,27 @@ describe('resolveTransmitPauseTransition', () => {
       timeoutMs: null,
     })
   })
+
+  it('keeps the segment when eligibility stays true across ticks', () => {
+    const first = resolveTransmitPauseTransition({
+      baseShouldSend: true,
+      transmitPaused: false,
+      segmentStartedAt: null,
+      now: 1_000,
+      pauseAfterMs: 120_000,
+    })
+    expect(
+      resolveTransmitPauseTransition({
+        baseShouldSend: true,
+        transmitPaused: false,
+        segmentStartedAt: first.segmentStartedAt,
+        now: 30_000,
+        pauseAfterMs: 120_000,
+      }),
+    ).toEqual({
+      transmitPaused: false,
+      segmentStartedAt: 1_000,
+      timeoutMs: 91_000,
+    })
+  })
 })

@@ -12,12 +12,16 @@ export interface CameraDeviceOption {
 
 /**
  * Build a getUserMedia constraint that pins the exact device.
- * Never omit deviceId and never use `ideal` — a failed open must not fall back.
+ * deviceId stays exact so a failed open must not fall back to another camera.
+ * Size/fps are ideal so weaker devices can still open.
  */
 export const buildExactVideoConstraints = (deviceId: string): MediaStreamConstraints => ({
   audio: false,
   video: {
     deviceId: { exact: deviceId },
+    width: { ideal: 1280 },
+    height: { ideal: 720 },
+    frameRate: { ideal: 15 },
   },
 })
 

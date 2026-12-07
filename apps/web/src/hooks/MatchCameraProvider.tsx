@@ -23,10 +23,10 @@ import {
   createPeerConnection,
   findOutboundVideoSender,
   PeerPathKind,
-  replaceOutboundVideoTrack,
   shouldRelaxOpponentIce,
   shouldSignalIceCandidate,
 } from '../lib/camera/webrtcPeers'
+import { createOutboundTrackSync } from '../lib/camera/syncOutboundTrack'
 import {
   describeSelectedCandidatePair,
   formatPeerConnectionStatus,
@@ -68,6 +68,11 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
   /** Zoom edited in the menu; discarded if the menu closes without Apply. */
   const [draftZoom, setDraftZoom] = useState(CAMERA_ZOOM_MIN)
   const [privacyNoticeAccepted, setPrivacyNoticeAccepted] = useState(false)
+  const privacyNoticeAcceptedRef = useRef(false)
+  const markPrivacyNoticeAccepted = useCallback((accepted: boolean) => {
+    privacyNoticeAcceptedRef.current = accepted
+    setPrivacyNoticeAccepted(accepted)
+  }, [])
   const [previewError, setPreviewError] = useState<string | null>(null)
   /** Confirmed local capture used for the outbound WebRTC track. */
   const [liveStream, setLiveStream] = useState<MediaStream | null>(null)
@@ -117,9 +122,16 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
   const selectingDraftLocal = pendingDeviceId !== null
   const draftMatchesLiveLocal = confirmedSource !== null && pendingDeviceId === confirmedSource.id
 
-  // Keep the live crop warm whenever a camera is confirmed so the first Watch
-  // answer can attach real frames (send is still gated by turn + watching).
-  const liveCropActive = liveStream !== null && confirmedSource !== null
+  // Crop only while we would send (or the menu shows the live preview).
+  const wouldSendWithoutTrack =
+    confirmedSource !== null &&
+    opponentWantsToWatch &&
+    (binding?.isLocalTurn ?? false) &&
+    !transmitPaused
+  const liveCropActive =
+    liveStream !== null &&
+    confirmedSource !== null &&
+    (wouldSendWithoutTrack || (isMenuOpen && draftMatchesLiveLocal))
   const { croppedTrack } = useCroppedCameraTrack({
     sourceStream: liveStream,
     zoom: liveZoom,
@@ -153,6 +165,30 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
   const viewerRemoteDescriptionReadyRef = useRef(false)
   const publisherRemoteDescriptionReadyRef = useRef(false)
   const cameraHandleChainRef = useRef(Promise.resolve())
+  const outboundTrackSyncRef = useRef(createOutboundTrackSync())
+  const viewerIceRestartAttemptedRef = useRef(false)
+
+  const readOutboundGate = useCallback(
+    () => ({
+      hasConfirmedCamera: confirmedRef.current !== null,
+      opponentWatching: opponentWantsToWatchRef.current,
+      isLocalTurn: bindingRef.current?.isLocalTurn ?? false,
+      hasCroppedTrack: croppedTrackRef.current !== null,
+      transmitPaused: transmitPausedRef.current,
+      track: croppedTrackRef.current,
+    }),
+    [],
+  )
+
+  const syncPublisherOutbound = useCallback(
+    (connection: RTCPeerConnection | null = publisherPcRef.current) =>
+      outboundTrackSyncRef.current.sync(
+        connection,
+        readOutboundGate,
+        (pc) => publisherPcRef.current === pc,
+      ),
+    [readOutboundGate],
+  )
 
   const resetIceBuffer = useCallback((leg: PeerLeg) => {
     if (leg === PeerLeg.Viewer) {
@@ -211,6 +247,7 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
   const closeViewerPeer = useCallback(() => {
     const connection = viewerPcRef.current
     viewerPcRef.current = null
+    viewerIceRestartAttemptedRef.current = false
     resetIceBuffer(PeerLeg.Viewer)
     closePeerConnection(connection)
     setOpponentRemoteStream(null)
@@ -296,13 +333,20 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
       setDraftZoom(CAMERA_ZOOM_MIN)
       setStreamStatus(CameraStreamStatus.NotStreaming)
       setPendingDeviceId(null)
-      setPrivacyNoticeAccepted(false)
+      markPrivacyNoticeAccepted(false)
       setPreviewError(null)
       setTransmitPaused(false)
       transmitSegmentStartedAtRef.current = null
       clearIceServerCache()
+      closePublisherPeer()
     },
-    [clearIceServerCache, sendCamera, stopLocalCapture],
+    [
+      clearIceServerCache,
+      closePublisherPeer,
+      markPrivacyNoticeAccepted,
+      sendCamera,
+      stopLocalCapture,
+    ],
   )
 
   const awakenTransmit = useCallback(() => {
@@ -371,7 +415,11 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
       return
     }
 
-    setPrivacyNoticeAccepted(true)
+    if (!privacyNoticeAcceptedRef.current) {
+      setPreviewError('Accept the camera privacy notice to start streaming')
+      return
+    }
+
     setPreviewError(null)
 
     try {
@@ -589,7 +637,16 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
             adoptOpponentRemoteStream(connection, 'pc-connected')
           }
           if (state === 'disconnected') {
+            setOpponentRemoteStream(null)
             setPreviewError('Camera connection interrupted')
+            if (!viewerIceRestartAttemptedRef.current) {
+              viewerIceRestartAttemptedRef.current = true
+              try {
+                connection.restartIce()
+              } catch {
+                // Older browsers may lack restartIce.
+              }
+            }
             return
           }
           if (state === 'failed') {
@@ -609,10 +666,22 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
             connection.iceConnectionState === 'connected' ||
             connection.iceConnectionState === 'completed'
           ) {
+            viewerIceRestartAttemptedRef.current = false
             adoptOpponentRemoteStream(connection, 'ice-connected')
           }
           if (connection.iceConnectionState === 'failed') {
+            setOpponentRemoteStream(null)
             setPreviewError('ICE failed while connecting the camera stream.')
+            if (!viewerIceRestartAttemptedRef.current) {
+              viewerIceRestartAttemptedRef.current = true
+              try {
+                connection.restartIce()
+                return
+              } catch {
+                // Fall through to teardown.
+              }
+            }
+            closeViewerPeerRef.current()
           }
         }
 
@@ -701,6 +770,7 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
           publishPeerStatus(connection, stuck)
           logCameraWebRtc('answer-timeout', { status: formatPeerConnectionStatus(connection) })
           setPreviewError('Camera connection timed out waiting for the opponent.')
+          closeViewerPeer()
         }
       }, 3000)
     } catch (error) {
@@ -721,7 +791,6 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
       watchingRef.current = watching
       setPreviewError(null)
       if (watching) {
-        clearIceServerCache()
         serverWatchingRef.current = true
         sendCamera({ kind: CameraMessageKind.WatchStart })
         void startWatchingAsViewer()
@@ -731,7 +800,7 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
         closeViewerPeer()
       }
     },
-    [clearIceServerCache, closeViewerPeer, sendCamera, startWatchingAsViewer],
+    [closeViewerPeer, sendCamera, startWatchingAsViewer],
   )
 
   startWatchingAsViewerRef.current = startWatchingAsViewer
@@ -803,12 +872,13 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
   }, [binding?.isLocalTurn])
 
   // Track continuous transmit and pause after 2 minutes.
+  // Ignore croppedTrack object churn so a brief null does not reset the segment.
   useEffect(() => {
     const baseShouldSend = resolveShouldSendOutboundVideo({
       hasConfirmedCamera: confirmedSource !== null,
       opponentWatching: opponentWantsToWatch,
       isLocalTurn: binding?.isLocalTurn ?? false,
-      hasCroppedTrack: croppedTrack !== null,
+      hasCroppedTrack: true,
     })
     const transition = resolveTransmitPauseTransition({
       baseShouldSend,
@@ -831,7 +901,7 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
     return () => {
       window.clearTimeout(timer)
     }
-  }, [binding?.isLocalTurn, confirmedSource, croppedTrack, opponentWantsToWatch, transmitPaused])
+  }, [binding?.isLocalTurn, confirmedSource, opponentWantsToWatch, transmitPaused])
 
   // Pause outbound track when not our turn, opponent is not watching, or transmit paused.
   useEffect(() => {
@@ -857,8 +927,15 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
       return
     }
 
-    void replaceOutboundVideoTrack(connection, shouldSend ? croppedTrack : null)
-  }, [binding?.isLocalTurn, confirmedSource, croppedTrack, opponentWantsToWatch, transmitPaused])
+    void syncPublisherOutbound(connection)
+  }, [
+    binding?.isLocalTurn,
+    confirmedSource,
+    croppedTrack,
+    opponentWantsToWatch,
+    syncPublisherOutbound,
+    transmitPaused,
+  ])
 
   // Drain match-socket camera signaling in order (Presence must not drop ICE/offers).
   useEffect(() => {
@@ -933,8 +1010,15 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
           if (incoming.fromRole === CameraSocketRole.Camera) {
             break
           }
+          if (incoming.fromUserId !== bindingRef.current?.opponentUserId) {
+            break
+          }
           const watcherUserId = incoming.watcherUserId
           const iceServers = await ensureIceServers()
+          if (!opponentWantsToWatchRef.current || confirmedRef.current === null) {
+            closePublisherPeer()
+            break
+          }
           const relax = shouldRelaxOpponentIce(iceServers)
           opponentRelayOnlyRef.current = !relax
           logCameraWebRtc('offer-in', {
@@ -954,28 +1038,35 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
             wirePeerConnection(PeerLeg.Publisher, connection, incoming.fromUserId, watcherUserId)
           }
           await connection.setRemoteDescription({ type: 'offer', sdp: incoming.sdp })
+          if (!opponentWantsToWatchRef.current || confirmedRef.current === null) {
+            closePublisherPeer()
+            break
+          }
           await flushIce(PeerLeg.Publisher, connection)
 
-          let outboundTrack: MediaStreamTrack | null = null
-          if (confirmedRef.current !== null) {
+          if (confirmedRef.current !== null && opponentWantsToWatchRef.current) {
             const wantsSend = resolveShouldSendOutboundVideoWithPause({
               hasConfirmedCamera: true,
-              opponentWatching: opponentWantsToWatchRef.current,
+              opponentWatching: true,
               isLocalTurn: bindingRef.current?.isLocalTurn ?? false,
               hasCroppedTrack: true,
               transmitPaused: transmitPausedRef.current,
             })
             if (wantsSend) {
-              outboundTrack = await waitForTrack(
-                () => croppedTrackRef.current,
-                CROPPED_TRACK_WAIT_MS,
-              )
+              await waitForTrack(() => croppedTrackRef.current, CROPPED_TRACK_WAIT_MS)
+            }
+            if (!opponentWantsToWatchRef.current || confirmedRef.current === null) {
+              closePublisherPeer()
+              break
             }
             logCameraWebRtc('publisher-attach', {
-              shouldSend: wantsSend && outboundTrack !== null,
-              trackId: outboundTrack?.id ?? null,
+              shouldSend: resolveShouldSendOutboundVideoWithPause(readOutboundGate()),
+              trackId: croppedTrackRef.current?.id ?? null,
             })
-            await replaceOutboundVideoTrack(connection, wantsSend ? outboundTrack : null)
+          }
+          await syncPublisherOutbound(connection)
+          if (publisherPcRef.current !== connection) {
+            break
           }
           const answer = await connection.createAnswer()
           await connection.setLocalDescription(answer)
@@ -997,6 +1088,9 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
           if (incoming.fromRole === CameraSocketRole.Camera) {
             break
           }
+          if (incoming.fromUserId !== bindingRef.current?.opponentUserId) {
+            break
+          }
           if (incoming.watcherUserId !== bindingRef.current?.currentUserId) {
             break
           }
@@ -1015,6 +1109,9 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
         }
         case CameraMessageKind.WebrtcIce: {
           if (incoming.fromRole === CameraSocketRole.Camera) {
+            break
+          }
+          if (incoming.fromUserId !== bindingRef.current?.opponentUserId) {
             break
           }
           const candidate =
@@ -1059,16 +1156,11 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
             closePublisherPeer()
           }
           break
-        case CameraMessageKind.PairingCreated:
-        case CameraMessageKind.CameraLinked:
-          break
         case CameraMessageKind.TurnCredentials:
           if (incoming.iceServers.length > 0) {
             iceServersRef.current = incoming.iceServers
             iceServersFetchedAtRef.current = Date.now()
           }
-          break
-        case CameraMessageKind.TurnUpdate:
           break
         default:
           break
@@ -1104,7 +1196,9 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
     flushIce,
     publishPeerStatus,
     queueIce,
+    readOutboundGate,
     sendCamera,
+    syncPublisherOutbound,
     wirePeerConnection,
   ])
 
@@ -1115,6 +1209,11 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
         sendCamera({ kind: CameraMessageKind.ClearConfirmed })
         stopStreamTracks(liveStreamRef.current)
         stopStreamTracks(draftPreviewStreamRef.current)
+      }
+      if (watchingRef.current) {
+        sendCamera({ kind: CameraMessageKind.WatchStop })
+        watchingRef.current = false
+        setWatchingOpponent(false)
       }
       serverWatchingRef.current = false
       clearIceServerCache()
@@ -1127,15 +1226,17 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
     }
   }, [clearIceServerCache, closeAllPeers, sendCamera])
 
-  // Match socket drop clears server-side camera/watch state; mark local server
-  // consent stale so Presence can re-announce after reconnect.
+  // Match socket drop clears server-side camera/watch state. Tear down peers so
+  // video cannot keep flowing while limits/consent are gone; Presence re-syncs.
   useEffect(() => {
     if (binding === null || binding.matchSocketConnected) {
       return
     }
     serverWatchingRef.current = false
     clearIceServerCache()
-  }, [binding, clearIceServerCache])
+    void syncPublisherOutbound(null)
+    closeAllPeers()
+  }, [binding, clearIceServerCache, closeAllPeers, syncPublisherOutbound])
 
   const value = useMemo(
     () => ({
@@ -1161,7 +1262,7 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
       croppedTrack,
       previewError,
       privacyNoticeAccepted,
-      setPrivacyNoticeAccepted,
+      setPrivacyNoticeAccepted: markPrivacyNoticeAccepted,
       refreshDevices,
       opponentCameraAvailable,
       watchingOpponent,
@@ -1190,6 +1291,7 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
       croppedTrack,
       previewError,
       privacyNoticeAccepted,
+      markPrivacyNoticeAccepted,
       refreshDevices,
       opponentCameraAvailable,
       watchingOpponent,

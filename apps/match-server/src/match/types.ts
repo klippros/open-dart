@@ -174,7 +174,7 @@ export interface JoinMatchInput {
 
 export type TicketInspection = { kind: 'missing' } | { kind: 'forbidden' } | { kind: 'ok' }
 
-export type TurnInspection = TicketInspection | { kind: 'not_active' }
+export type TurnInspection = TicketInspection | { kind: 'not_active' } | { kind: 'camera_required' }
 
 export const TERMINAL_STATUSES: ReadonlySet<MatchStatus> = new Set([
   MatchStatus.Completed,

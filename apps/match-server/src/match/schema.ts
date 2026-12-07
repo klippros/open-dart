@@ -162,6 +162,25 @@ export const migrateMatchSchema = (sql: SqlStorage): void => {
     sql.exec('ALTER TABLE match_camera ADD COLUMN transmit_ms_total INTEGER NOT NULL DEFAULT 0')
     sql.exec('INSERT INTO _sql_schema_migrations (id, applied_at) VALUES (7, ?)', Date.now())
   }
+
+  if (version < 8) {
+    sql.exec(`
+      CREATE TABLE camera_turn_credential (
+        username TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        minted_at INTEGER NOT NULL,
+        expires_at INTEGER NOT NULL
+      )
+    `)
+    sql.exec(`
+      CREATE TABLE camera_turn_mint_log (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id TEXT NOT NULL,
+        minted_at INTEGER NOT NULL
+      )
+    `)
+    sql.exec('INSERT INTO _sql_schema_migrations (id, applied_at) VALUES (8, ?)', Date.now())
+  }
 }
 
 export const markIndexSyncPending = (sql: SqlStorage, version: number): void => {

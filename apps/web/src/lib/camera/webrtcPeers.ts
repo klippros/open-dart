@@ -1,4 +1,4 @@
-import { CAMERA_MAX_BITRATE_BPS } from './cropSquare'
+import { CAMERA_MAX_BITRATE_BPS, CAMERA_OUTPUT_FPS } from './cropSquare'
 import { iceServersIncludeTurn } from './webrtcDebug'
 
 export enum PeerPathKind {
@@ -95,6 +95,10 @@ export const applySenderBitrateCap = async (sender: RTCRtpSender): Promise<void>
     for (const encoding of parameters.encodings) {
       if (encoding.maxBitrate !== CAMERA_MAX_BITRATE_BPS) {
         encoding.maxBitrate = CAMERA_MAX_BITRATE_BPS
+        changed = true
+      }
+      if (encoding.maxFramerate !== CAMERA_OUTPUT_FPS) {
+        encoding.maxFramerate = CAMERA_OUTPUT_FPS
         changed = true
       }
     }

@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   CAMERA_OUTPUT_FPS,
-  CAMERA_OUTPUT_SIZE,
   CAMERA_ZOOM_MIN,
   drawCenteredCrop,
+  resolveCenteredCropWindow,
+  resolveCropOutputSize,
 } from './cropSquare'
 
 export interface UseCroppedCameraTrackOptions {
@@ -23,8 +24,7 @@ export interface UseCroppedCameraTrackResult {
 
 /**
  * Draws a centered 1:1 crop into an internal canvas and exposes a captureStream
- * track. The canvas lives off-DOM so capture keeps working when the camera menu
- * is closed (opponent watch) and does not race React preview mounts.
+ * track. Canvas size matches the real crop (never upscales past source side).
  */
 export const useCroppedCameraTrack = ({
   sourceStream,
@@ -34,6 +34,7 @@ export const useCroppedCameraTrack = ({
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const activeRef = useRef(active)
   const paintFrameRef = useRef<(() => void) | null>(null)
+  const ensureLoopRef = useRef<(() => void) | null>(null)
   const wasActiveRef = useRef(active)
   activeRef.current = active
   const zoomRef = useRef(zoom)
@@ -46,6 +47,7 @@ export const useCroppedCameraTrack = ({
       setCroppedTrack(null)
       setPreviewStream(null)
       paintFrameRef.current = null
+      ensureLoopRef.current = null
       return undefined
     }
 
@@ -58,8 +60,6 @@ export const useCroppedCameraTrack = ({
     video.srcObject = sourceStream
 
     const canvas = document.createElement('canvas')
-    canvas.width = CAMERA_OUTPUT_SIZE
-    canvas.height = CAMERA_OUTPUT_SIZE
     canvasRef.current = canvas
 
     let captureStream: MediaStream | null = null
@@ -75,6 +75,21 @@ export const useCroppedCameraTrack = ({
       }
     }
 
+    const syncCanvasSize = (): number => {
+      const width = video.videoWidth
+      const height = video.videoHeight
+      if (width <= 0 || height <= 0) {
+        return canvas.width > 0 ? canvas.width : resolveCropOutputSize(0)
+      }
+      const crop = resolveCenteredCropWindow({ width, height }, zoomRef.current)
+      const size = resolveCropOutputSize(crop.sw)
+      if (canvas.width !== size || canvas.height !== size) {
+        canvas.width = size
+        canvas.height = size
+      }
+      return size
+    }
+
     const paintFrame = (): void => {
       if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
         return
@@ -83,7 +98,8 @@ export const useCroppedCameraTrack = ({
       if (ctx === null) {
         return
       }
-      drawCenteredCrop(ctx, video, zoomRef.current, CAMERA_OUTPUT_SIZE)
+      const size = syncCanvasSize()
+      drawCenteredCrop(ctx, video, zoomRef.current, size)
     }
     paintFrameRef.current = paintFrame
 
@@ -92,9 +108,14 @@ export const useCroppedCameraTrack = ({
         return
       }
 
+      if (!activeRef.current) {
+        frameId = null
+        return
+      }
+
       frameId = requestAnimationFrame(draw)
 
-      if (!activeRef.current || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
+      if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
         return
       }
 
@@ -105,6 +126,14 @@ export const useCroppedCameraTrack = ({
       lastDrawMs = now
       paintFrame()
     }
+
+    const ensureLoop = (): void => {
+      if (cancelled || !activeRef.current || frameId !== null) {
+        return
+      }
+      frameId = requestAnimationFrame(draw)
+    }
+    ensureLoopRef.current = ensureLoop
 
     const start = async (): Promise<void> => {
       try {
@@ -121,7 +150,6 @@ export const useCroppedCameraTrack = ({
         return
       }
 
-      // Wait until the camera has real dimensions before capturing.
       if (video.videoWidth <= 0 || video.videoHeight <= 0) {
         await new Promise<void>((resolve) => {
           if (video.videoWidth > 0 && video.videoHeight > 0) {
@@ -140,13 +168,12 @@ export const useCroppedCameraTrack = ({
         return
       }
 
-      // Seed one frame before captureStream so peers never latch onto a blank canvas.
       paintFrame()
       captureStream = canvas.captureStream(CAMERA_OUTPUT_FPS)
       const [track] = captureStream.getVideoTracks()
       setCroppedTrack(track ?? null)
       setPreviewStream(captureStream)
-      frameId = requestAnimationFrame(draw)
+      ensureLoop()
     }
 
     void start()
@@ -161,6 +188,7 @@ export const useCroppedCameraTrack = ({
       })
       canvasRef.current = null
       paintFrameRef.current = null
+      ensureLoopRef.current = null
       setCroppedTrack(null)
       setPreviewStream(null)
     }
@@ -168,6 +196,7 @@ export const useCroppedCameraTrack = ({
 
   useEffect(() => {
     zoomRef.current = Math.max(CAMERA_ZOOM_MIN, zoom)
+    paintFrameRef.current?.()
   }, [zoom])
 
   useEffect(() => {
@@ -175,6 +204,7 @@ export const useCroppedCameraTrack = ({
     wasActiveRef.current = active
     if (becameActive) {
       paintFrameRef.current?.()
+      ensureLoopRef.current?.()
     }
   }, [active])
 

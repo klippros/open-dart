@@ -16,12 +16,7 @@ export enum CameraMessageKind {
   WebrtcIce = 'webrtc_ice',
   CameraEnded = 'camera_ended',
   Presence = 'presence',
-  CreatePairing = 'create_pairing',
-  PairingCreated = 'pairing_created',
-  CameraLinked = 'camera_linked',
-  /** Sent to camera sockets when the active thrower changes. */
-  TurnUpdate = 'turn_update',
-  /** Short-lived TURN iceServers for a linked camera publisher. */
+  /** Short-lived TURN iceServers pushed when a watch session starts. */
   TurnCredentials = 'turn_credentials',
 }
 
@@ -52,7 +47,6 @@ export type CameraMessage =
   | { kind: CameraMessageKind.ClearConfirmed }
   | { kind: CameraMessageKind.WatchStart }
   | { kind: CameraMessageKind.WatchStop }
-  | { kind: CameraMessageKind.CreatePairing }
   | {
       kind: CameraMessageKind.WebrtcOffer | CameraMessageKind.WebrtcAnswer
       targetUserId: string
@@ -104,8 +98,6 @@ export const parseCameraMessage = (raw: Record<string, unknown>): CameraMessage 
       return { kind: CameraMessageKind.WatchStart }
     case CameraMessageKind.WatchStop:
       return { kind: CameraMessageKind.WatchStop }
-    case CameraMessageKind.CreatePairing:
-      return { kind: CameraMessageKind.CreatePairing }
     case CameraMessageKind.WebrtcOffer:
     case CameraMessageKind.WebrtcAnswer: {
       if (

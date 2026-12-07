@@ -1,7 +1,7 @@
 import { Box, IconButton, Spinner, Stack } from '@chakra-ui/react'
 import { faXmark } from '@fortawesome/free-solid-svg-icons'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { undoButtonHeight } from '../../layout'
 import { scoringActionTypeProps } from '../../scoringType'
 import { PressScaleButton } from '../PressScaleButton/PressScaleButton'
@@ -24,6 +24,7 @@ export const OpponentCameraView = ({
   onStopWatching,
 }: OpponentCameraViewProps) => {
   const videoRef = useRef<HTMLVideoElement | null>(null)
+  const [remoteLive, setRemoteLive] = useState(false)
 
   useEffect(() => {
     const video = videoRef.current
@@ -32,20 +33,55 @@ export const OpponentCameraView = ({
     }
 
     video.srcObject = stream
-    if (stream !== null) {
-      void (async () => {
-        try {
-          await video.play()
-        } catch {
-          // Autoplay can fail until a gesture; the watch button already was one.
-        }
-      })()
+    if (stream === null) {
+      setRemoteLive(false)
+      return () => {
+        video.srcObject = null
+      }
     }
 
+    const tracks = stream.getVideoTracks()
+    const refreshLive = (): void => {
+      const live = tracks.some((track) => track.readyState === 'live' && !track.muted)
+      setRemoteLive(live)
+    }
+    refreshLive()
+
+    const onEnded = (): void => {
+      setRemoteLive(false)
+    }
+    const onMute = (): void => {
+      setRemoteLive(false)
+    }
+    const onUnmute = (): void => {
+      refreshLive()
+    }
+
+    for (const track of tracks) {
+      track.addEventListener('ended', onEnded)
+      track.addEventListener('mute', onMute)
+      track.addEventListener('unmute', onUnmute)
+    }
+
+    void (async () => {
+      try {
+        await video.play()
+      } catch {
+        // Autoplay can fail until a gesture; the watch button already was one.
+      }
+    })()
+
     return () => {
+      for (const track of tracks) {
+        track.removeEventListener('ended', onEnded)
+        track.removeEventListener('mute', onMute)
+        track.removeEventListener('unmute', onUnmute)
+      }
       video.srcObject = null
     }
   }, [stream])
+
+  const showOverlay = stream === null || !remoteLive || statusMessage !== null
 
   return (
     <Stack gap={3} h="full" minH={0}>
@@ -81,7 +117,7 @@ export const OpponentCameraView = ({
               display: 'block',
             }}
           />
-          {stream === null ? (
+          {showOverlay ? (
             <Box
               position="absolute"
               inset={0}
@@ -94,6 +130,7 @@ export const OpponentCameraView = ({
               fontSize="sm"
               pointerEvents="none"
               role="status"
+              bg={remoteLive ? undefined : 'blackAlpha.700'}
             >
               {statusMessage ?? (
                 <Spinner

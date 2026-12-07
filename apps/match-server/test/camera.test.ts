@@ -2,7 +2,7 @@ import { runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test'
 import { env, exports } from 'cloudflare:workers'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CameraEndReason, CameraMessageKind } from '../src/match/camera'
-import { CAMERA_MATCH_BUDGET_MS, MATCH_CAMERA_TOKEN_HEADER } from '../src/match/constants'
+import { CAMERA_MATCH_BUDGET_MS } from '../src/match/constants'
 import type { MatchObject } from '../src/match/MatchObject'
 import { DeadlineKind, MatchCommandName, MatchStatus } from '../src/match/types'
 import {
@@ -279,7 +279,6 @@ describe('camera signaling', () => {
     alice.send(camera(CameraMessageKind.AnnounceConfirmed, { cameraId: 'cam-a' }))
     await settle()
     bob.send(camera(CameraMessageKind.WatchStart))
-    alice.send(camera(CameraMessageKind.CreatePairing))
     await settle()
     expect((await cameraTables(stub)).cameras.length).toBeGreaterThan(0)
 
@@ -297,6 +296,22 @@ describe('camera signaling', () => {
 })
 
 describe('turn credentials', () => {
+  beforeEach(() => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve(
+          new Response(
+            JSON.stringify({
+              iceServers: [{ urls: ['turn:turn.example:3478'], username: 'u', credential: 'c' }],
+            }),
+            { status: 201 },
+          ),
+        ),
+      ),
+    )
+  })
+
   it('refuses non-participants', async () => {
     const { matchId } = await startActiveMatch()
     const fetchSpy = vi.fn()
@@ -323,8 +338,23 @@ describe('turn credentials', () => {
     expect(response.status).toBe(409)
   })
 
-  it('mints ice servers for participants', async () => {
+  it('refuses mint without confirmed camera usage', async () => {
     const { matchId } = await startActiveMatch()
+    const fetchSpy = vi.fn()
+    vi.stubGlobal('fetch', fetchSpy)
+
+    const response = await exports.default.fetch(turnUrl(matchId), {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${await signAccessToken(creatorUserId)}` },
+    })
+
+    expect(response.status).toBe(409)
+    expect(await response.json()).toEqual({ error: 'camera_required' })
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  it('mints ice servers for participants with confirmed camera', async () => {
+    const { matchId, stub } = await startActiveMatch()
     const fetchSpy = vi.fn(() =>
       Promise.resolve(
         new Response(
@@ -335,6 +365,10 @@ describe('turn credentials', () => {
       ),
     )
     vi.stubGlobal('fetch', fetchSpy)
+
+    const alice = await openMatchSocket(stub, creatorUserId)
+    alice.send(camera(CameraMessageKind.AnnounceConfirmed, { cameraId: 'cam-a' }))
+    await waitForConfirmedCamera(stub, creatorUserId, 'cam-a')
 
     const response = await exports.default.fetch(turnUrl(matchId), {
       method: 'POST',
@@ -353,6 +387,62 @@ describe('turn credentials', () => {
     const mintBody = calls[0]?.[1].body
     expect(typeof mintBody).toBe('string')
     expect(JSON.parse(mintBody as string)).toEqual({ ttl: 900 })
+  })
+
+  it('rate limits after six mints in ten minutes', async () => {
+    const { matchId, stub } = await startActiveMatch()
+    const alice = await openMatchSocket(stub, creatorUserId)
+    alice.send(camera(CameraMessageKind.AnnounceConfirmed, { cameraId: 'cam-a' }))
+    await waitForConfirmedCamera(stub, creatorUserId, 'cam-a')
+
+    let fetchSpy = vi.fn(() =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify({
+            iceServers: [{ urls: ['turn:turn.example:3478'], username: 'u', credential: 'c' }],
+          }),
+          { status: 201 },
+        ),
+      ),
+    )
+    vi.stubGlobal('fetch', fetchSpy)
+
+    const auth = { Authorization: `Bearer ${await signAccessToken(creatorUserId)}` }
+    for (let index = 0; index < 6; index += 1) {
+      const response = await exports.default.fetch(turnUrl(matchId), {
+        method: 'POST',
+        headers: auth,
+      })
+      expect(response.status).toBe(200)
+    }
+
+    fetchSpy = vi.fn()
+    vi.stubGlobal('fetch', fetchSpy)
+    const limited = await exports.default.fetch(turnUrl(matchId), { method: 'POST', headers: auth })
+    expect(limited.status).toBe(429)
+    expect(await limited.json()).toEqual({ error: 'rate_limited' })
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+})
+
+describe('removed camera pairing routes', () => {
+  it('returns 404 for pairing and camera-ws endpoints', async () => {
+    const { matchId } = await startActiveMatch()
+
+    const pairing = await exports.default.fetch(
+      `https://match.example/v1/matches/${matchId}/camera-pairing`,
+      {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${await signAccessToken(creatorUserId)}` },
+      },
+    )
+    expect(pairing.status).toBe(404)
+
+    const cameraWs = await exports.default.fetch(
+      `https://match.example/v1/matches/${matchId}/camera-ws?token=nope`,
+      { headers: { Upgrade: 'websocket' } },
+    )
+    expect(cameraWs.status).toBe(404)
   })
 })
 
@@ -461,65 +551,66 @@ describe('camera stream caps', () => {
   })
 })
 
-describe('camera pairing', () => {
-  it('token is single use and binds a camera socket to the owner', async () => {
-    const { matchId, stub } = await startActiveMatch()
-    const alice = await openMatchSocket(stub, creatorUserId)
-    const aliceInbox = collect(alice)
-
-    alice.send(camera(CameraMessageKind.CreatePairing))
-    await settle()
-    const token = String(ofKind(aliceInbox, CameraMessageKind.PairingCreated)[0]?.token)
-    expect(token.length).toBeGreaterThan(20)
-
-    const redeem = (): Promise<Response> =>
-      exports.default.fetch(
-        `https://match.example/v1/matches/${matchId}/camera-ws?token=${token}`,
-        {
-          headers: { Upgrade: 'websocket' },
-        },
-      )
-
-    const first = await redeem()
-    expect(first.status).toBe(101)
-    first.webSocket?.accept()
-    await settle()
-    expect(ofKind(aliceInbox, CameraMessageKind.CameraLinked)).toHaveLength(1)
-
-    const second = await redeem()
-    expect(second.status).toBe(403)
+describe('turn credential revoke', () => {
+  beforeEach(() => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const url =
+          typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+        if (url.includes('/revoke')) {
+          return Promise.resolve(new Response(null, { status: 204 }))
+        }
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              iceServers: [
+                { urls: ['turn:turn.example:3478'], username: 'turn-user-1', credential: 'c' },
+              ],
+            }),
+            { status: 201 },
+          ),
+        )
+      }),
+    )
   })
 
-  it('camera socket does not change connected and ignores spoofed headers', async () => {
+  it('revokes stored usernames when camera is cleared', async () => {
     const { matchId, stub } = await startActiveMatch()
     const alice = await openMatchSocket(stub, creatorUserId)
-    const aliceInbox = collect(alice)
-    alice.send(camera(CameraMessageKind.CreatePairing))
-    await settle()
-    const token = String(ofKind(aliceInbox, CameraMessageKind.PairingCreated)[0]?.token)
 
-    const response = await exports.default.fetch(
-      `https://match.example/v1/matches/${matchId}/camera-ws?token=${token}`,
-      { headers: { Upgrade: 'websocket', 'x-match-user-id': otherUserId } },
+    alice.send(camera(CameraMessageKind.AnnounceConfirmed, { cameraId: 'cam-a' }))
+    await waitForConfirmedCamera(stub, creatorUserId, 'cam-a')
+
+    await exports.default.fetch(turnUrl(matchId), {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${await signAccessToken(creatorUserId)}` },
+    })
+    await settle()
+
+    const fetchSpy = vi.mocked(globalThis.fetch)
+    fetchSpy.mockClear()
+
+    alice.send(camera(CameraMessageKind.ClearConfirmed))
+    await settle()
+    await settle()
+
+    const readFetchUrl = (value: unknown): string => {
+      if (typeof value === 'string') {
+        return value
+      }
+      if (value instanceof URL) {
+        return value.href
+      }
+      if (typeof Request !== 'undefined' && value instanceof Request) {
+        return value.url
+      }
+      return ''
+    }
+    const revokeCalls = fetchSpy.mock.calls.filter(([requestUrl]) =>
+      readFetchUrl(requestUrl).includes('/revoke'),
     )
-    const cameraSocket = response.webSocket
-    cameraSocket?.accept()
-    await settle()
-    cameraSocket?.close(1000, 'bye')
-    alice.close(1000, 'bye')
-    await settle()
-
-    const state = await stub.applyCommand(creatorUserId, { name: MatchCommandName.GetState })
-    expect(state.state?.players.find((p) => p.userId === creatorUserId)?.connected).toBe(false)
-    expect(MATCH_CAMERA_TOKEN_HEADER).toBe('x-match-camera-token')
-  })
-
-  it('rejects an unknown token', async () => {
-    const { matchId } = await startActiveMatch()
-    const response = await exports.default.fetch(
-      `https://match.example/v1/matches/${matchId}/camera-ws?token=nope`,
-      { headers: { Upgrade: 'websocket' } },
-    )
-    expect(response.status).toBe(403)
+    expect(revokeCalls.length).toBeGreaterThan(0)
+    expect(readFetchUrl(revokeCalls[0]?.[0])).toContain('turn-user-1')
   })
 })

@@ -90,4 +90,28 @@ describe('cameraProtocol watcherUserId', () => {
       }),
     ).toBeNull()
   })
+
+  it('rejects oversized sdp and ice candidate strings', () => {
+    expect(
+      parseIncomingCameraMessage({
+        type: 'camera',
+        kind: 'webrtc_offer',
+        fromUserId: 'from',
+        fromRole: 'player',
+        watcherUserId: 'watcher',
+        sdp: 'x'.repeat(20_000),
+      }),
+    ).toBeNull()
+
+    expect(
+      parseIncomingCameraMessage({
+        type: 'camera',
+        kind: 'webrtc_ice',
+        fromUserId: 'from',
+        fromRole: 'player',
+        watcherUserId: 'watcher',
+        candidate: 'y'.repeat(5_000),
+      }),
+    ).toBeNull()
+  })
 })

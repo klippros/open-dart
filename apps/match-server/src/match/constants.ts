@@ -22,9 +22,7 @@ export const computeIndexSyncRetryDelayMs = (retryCount: number): number =>
 
 export const MATCH_USER_HEADER = 'x-match-user-id'
 
-/** Set only on the internal camera-socket redeem request; stripped from client requests. */
-export const MATCH_CAMERA_TOKEN_HEADER = 'x-match-camera-token'
-
+/** Kept for the unused camera_pairing table helpers (linked-phone path is parked). */
 export const CAMERA_PAIRING_TTL_MS = 2 * 60 * 1000
 
 export const CAMERA_MESSAGE_MAX_CHARS = 32 * 1024
