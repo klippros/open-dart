@@ -1,5 +1,5 @@
 import { Box, Flex, Stack, Text } from '@chakra-ui/react'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { AppGameController } from '@open-dart/game/game/createSession'
 import { resolveHumanPlayerName } from '@open-dart/game/game/playerFactory'
 import type { DartThrow } from '@open-dart/game/types/dart'
@@ -8,10 +8,14 @@ import { supportsVisitScoreInput } from '@open-dart/game/game/gameModeDefinition
 import { GameModeId } from '@open-dart/game/types/gameMode'
 import type { Visit } from '@open-dart/game/types/visit'
 import { VisitInputMode } from '@open-dart/game/types/visit'
+import type { IncomingCameraMessage, OutgoingCameraMessage } from '../../lib/camera/cameraProtocol'
+import { resolveOnlinePickerRemaining } from '../../lib/camera/resolveOnlinePickerScore'
 import { ContentContainer } from '../ContentContainer'
 import { GameModeDartPicker } from '../DartPicker/GameModeDartPicker'
 import { GameBoardLayout } from '../GameBoardLayout'
 import { InputFlash } from '../InputFlash/InputFlash'
+import { OpponentCameraView } from '../MatchCamera/OpponentCameraView'
+import { ViewOpponentCameraButton } from '../MatchCamera/ViewOpponentCameraButton'
 import { Scoreboard } from '../Scoreboard/Scoreboard'
 import { buildInputFlashFromTransition } from '../../lib/inputFlash/buildInputFlashLabel'
 import { toInputFlashSnapshot } from '../../lib/inputFlash/toInputFlashSnapshot'
@@ -68,6 +72,7 @@ import { isVoiceInputSupportedForMode } from '../../lib/voice/voiceModeSupport'
 import { VoiceIntentKind } from '../../lib/voice/parseVoiceCommand'
 import type { VoiceIntent } from '../../lib/voice/parseVoiceCommand'
 import { useSetGameChrome } from '../../hooks/gameChromeContext'
+import { useMatchCamera } from '../../hooks/matchCameraContext'
 import { useSettings } from '../../hooks/settingsContext'
 import { useInputFlash } from '../../hooks/useInputFlash'
 import { useVoiceRecognition } from '../../hooks/useVoiceRecognition'
@@ -84,6 +89,9 @@ export interface OnlineMatchPlayBoardProps {
   viewerDisplayName: string | null | undefined
   opponentDisplayName: string | null | undefined
   sendCommand: (command: MatchCommand) => void
+  sendCameraMessage: (message: OutgoingCameraMessage) => void
+  cameraSignalEpoch: number
+  takeCameraSignals: () => IncomingCameraMessage[]
 }
 
 export const OnlineMatchPlayBoard = ({
@@ -92,9 +100,23 @@ export const OnlineMatchPlayBoard = ({
   viewerDisplayName,
   opponentDisplayName,
   sendCommand,
+  sendCameraMessage,
+  cameraSignalEpoch,
+  takeCameraSignals,
 }: OnlineMatchPlayBoardProps) => {
   const { singleDartScoring } = useSettings()
   const setGameChrome = useSetGameChrome()
+  const {
+    bindMatchSession,
+    opponentCameraAvailable,
+    watchingOpponent,
+    setWatchingOpponent,
+    opponentRemoteStream,
+    peerConnectionStatus,
+    previewError: cameraPreviewError,
+  } = useMatchCamera()
+  const bindMatchSessionRef = useRef(bindMatchSession)
+  bindMatchSessionRef.current = bindMatchSession
   const { flash: inputFlash, showFlash } = useInputFlash()
   const [pendingDarts, setPendingDarts] = useState<DartThrow[]>([])
   const [visitEntryModeOverride, setVisitEntryModeOverride] = useState<VisitInputMode | null>(null)
@@ -375,13 +397,15 @@ export const OnlineMatchPlayBoard = ({
     setHasFullyUndoneVisitThisTurn(false)
   }, [canThrow, isAsync])
 
+  // Online: picker follows this device's score card, never the opponent's remaining.
+  const localPrimaryScore = resolveOnlinePickerRemaining({
+    localPlayerId: currentUserId,
+    players: controller?.scoreboard.players ?? [],
+  })
+
   const visitEntryMode =
     controller !== null && supportsVisitScoreInput(controller.session.mode)
-      ? resolveVisitEntryMode(
-          singleDartScoring,
-          controller.scoreboard.players.find((player) => player.isActive)?.primaryScore ?? 0,
-          visitEntryModeOverride,
-        )
+      ? resolveVisitEntryMode(singleDartScoring, localPrimaryScore, visitEntryModeOverride)
       : VisitInputMode.PerDart
 
   const finishCorrection = useCallback(() => {
@@ -859,6 +883,53 @@ export const OnlineMatchPlayBoard = ({
     voiceInputAvailable,
   ])
 
+  useEffect(() => {
+    if (controller === null || state.status !== MatchStatus.Active) {
+      bindMatchSession(null)
+      return () => {
+        bindMatchSession(null)
+      }
+    }
+
+    bindMatchSession({
+      matchId: state.matchId,
+      currentUserId,
+      isLocalTurn: canThrow,
+      opponentUserId: opponent?.userId ?? null,
+      sendCameraMessage,
+      cameraSignalEpoch,
+      takeCameraSignals,
+      matchActive: true,
+      playModeSynchronous: !isAsync,
+    })
+
+    return () => {
+      // Only clear when leaving the match; message updates rebind without teardown.
+    }
+  }, [
+    bindMatchSession,
+    cameraSignalEpoch,
+    canThrow,
+    controller,
+    currentUserId,
+    isAsync,
+    opponent?.userId,
+    sendCameraMessage,
+    state.matchId,
+    state.status,
+    takeCameraSignals,
+  ])
+
+  // Unmount only — do not depend on bindMatchSession identity. Opening a camera
+  // preview used to recreate that callback and this cleanup tore the session down,
+  // which instantly closed the camera menu.
+  useEffect(
+    () => () => {
+      bindMatchSessionRef.current(null)
+    },
+    [],
+  )
+
   const scoreboardController = useMemo(() => {
     if (boardController === null) {
       return null
@@ -976,8 +1047,8 @@ export const OnlineMatchPlayBoard = ({
     return null
   })()
 
-  const activeCheckoutTarget = controller.scoreboard.players.find(
-    (player) => player.isActive,
+  const localCheckoutTarget = controller.scoreboard.players.find(
+    (player) => player.playerId === currentUserId,
   )?.primaryScore
 
   const syncTurnTimer = resolveSyncTurnTimer({
@@ -1002,32 +1073,67 @@ export const OnlineMatchPlayBoard = ({
       hideVisitDartSlots={shouldHideVisitDartSlots(
         visitEntryMode,
         scoreboardController.pendingDarts.length,
-        activeCheckoutTarget,
+        localCheckoutTarget,
       )}
       waitingPlayerId={waitingPlayerId}
       turnTimer={syncTurnTimer}
     />
   )
 
-  const picker = (
-    <GameModeDartPicker
-      mode={controller.session.mode}
-      config={controller.session.config}
-      aroundTheClockTargetIndex={pickerTargets.aroundTheClockTargetIndex}
-      claimTheBoardTargetIndex={pickerTargets.claimTheBoardTargetIndex}
-      bob27TargetIndex={pickerTargets.bob27TargetIndex}
-      hunterFieldNumber={pickerTargets.hunterFieldNumber}
-      checkoutTarget={activeCheckoutTarget}
-      pendingDarts={controller.pendingDarts}
-      visitEntryMode={visitEntryMode}
-      onVisitEntryModeChange={setVisitEntryModeOverride}
-      onDart={recordDart}
-      onDarts={recordDarts}
-      onVisitScore={recordVisitScore}
-      onUndo={undo}
-      inputDisabled={inputDisabled}
+  const showOpponentCamera = !isAsync && !canThrow && watchingOpponent && opponentCameraAvailable
+
+  const picker = showOpponentCamera ? (
+    <OpponentCameraView
+      stream={opponentRemoteStream}
+      statusMessage={cameraPreviewError}
+      connectingDetail={import.meta.env.DEV ? peerConnectionStatus : null}
       undoDisabled={undoDisabled}
+      onUndo={undo}
+      onStopWatching={() => {
+        setWatchingOpponent(false)
+      }}
     />
+  ) : (
+    <Box position="relative" h="full" minH={0} display="flex" flexDirection="column">
+      <Box flex="1" minH={0} display="flex" flexDirection="column">
+        <GameModeDartPicker
+          mode={controller.session.mode}
+          config={controller.session.config}
+          aroundTheClockTargetIndex={pickerTargets.aroundTheClockTargetIndex}
+          claimTheBoardTargetIndex={pickerTargets.claimTheBoardTargetIndex}
+          bob27TargetIndex={pickerTargets.bob27TargetIndex}
+          hunterFieldNumber={pickerTargets.hunterFieldNumber}
+          checkoutTarget={localCheckoutTarget}
+          pendingDarts={controller.pendingDarts}
+          visitEntryMode={visitEntryMode}
+          onVisitEntryModeChange={setVisitEntryModeOverride}
+          onDart={recordDart}
+          onDarts={recordDarts}
+          onVisitScore={recordVisitScore}
+          onUndo={undo}
+          inputDisabled={inputDisabled}
+          undoDisabled={undoDisabled}
+        />
+      </Box>
+      {!isAsync && !canThrow && opponentCameraAvailable && !watchingOpponent ? (
+        <Flex
+          position="absolute"
+          inset={0}
+          align="center"
+          justify="center"
+          pointerEvents="none"
+          zIndex={1}
+        >
+          <Box pointerEvents="auto">
+            <ViewOpponentCameraButton
+              onView={() => {
+                setWatchingOpponent(true)
+              }}
+            />
+          </Box>
+        </Flex>
+      ) : null}
+    </Box>
   )
 
   const dialogs = (

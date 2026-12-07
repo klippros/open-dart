@@ -249,12 +249,92 @@ export const fetchMatchTicket = async (matchId: string): Promise<MatchTicketResp
   return asMatchTicketResponse(payload)
 }
 
+export interface TurnCredentialsResponse {
+  iceServers: RTCIceServer[]
+}
+
+export interface CameraPairingResponse {
+  token: string
+  expiresAt: number
+}
+
+const isIceServer = (value: unknown): value is RTCIceServer => {
+  if (!isRecord(value)) {
+    return false
+  }
+  return typeof value.urls === 'string' || Array.isArray(value.urls)
+}
+
+const asTurnCredentialsResponse = (payload: unknown): TurnCredentialsResponse => {
+  if (!isRecord(payload) || !Array.isArray(payload.iceServers)) {
+    throw new MatchServerApiError('Invalid TURN credentials response', 500, 'invalid_response')
+  }
+
+  const iceServers = payload.iceServers.filter(isIceServer)
+  if (iceServers.length === 0) {
+    throw new MatchServerApiError('Invalid TURN credentials response', 500, 'invalid_response')
+  }
+
+  return { iceServers }
+}
+
+const asCameraPairingResponse = (payload: unknown): CameraPairingResponse => {
+  if (
+    !isRecord(payload) ||
+    typeof payload.token !== 'string' ||
+    typeof payload.expiresAt !== 'number'
+  ) {
+    throw new MatchServerApiError('Invalid camera pairing response', 500, 'invalid_response')
+  }
+
+  return { token: payload.token, expiresAt: payload.expiresAt }
+}
+
+export const fetchTurnCredentials = async (matchId: string): Promise<TurnCredentialsResponse> => {
+  const accessToken = await requireAccessToken()
+  const payload = await matchServerFetch(`/v1/matches/${matchId}/turn-credentials`, {
+    method: 'POST',
+    accessToken,
+  })
+
+  return asTurnCredentialsResponse(payload)
+}
+
+export const createCameraPairing = async (matchId: string): Promise<CameraPairingResponse> => {
+  const accessToken = await requireAccessToken()
+  const payload = await matchServerFetch(`/v1/matches/${matchId}/camera-pairing`, {
+    method: 'POST',
+    accessToken,
+  })
+
+  return asCameraPairingResponse(payload)
+}
+
 export const buildMatchWebSocketUrl = (matchId: string, ticket: string): string => {
   const baseUrl = requireMatchServerUrl()
   const url = new URL(`${baseUrl}/v1/matches/${matchId}/ws`)
   url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:'
   url.searchParams.set('ticket', ticket)
   return url.toString()
+}
+
+export const buildCameraWebSocketUrl = (matchId: string, token: string): string => {
+  const baseUrl = requireMatchServerUrl()
+  const url = new URL(`${baseUrl}/v1/matches/${matchId}/camera-ws`)
+  url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:'
+  url.searchParams.set('token', token)
+  return url.toString()
+}
+
+export const buildCameraPairingAbsoluteUrl = (
+  matchId: string,
+  token: string,
+  origin = window.location.origin,
+  baseUrl: string = typeof import.meta.env.BASE_URL === 'string' ? import.meta.env.BASE_URL : '/',
+): string => {
+  const basePath = baseUrl.replace(/\/$/u, '')
+  const params = new URLSearchParams({ token, matchId })
+  return `${origin}${basePath}/match/camera?${params.toString()}`
 }
 
 export const buildInvitePath = (inviteToken: string): string => `/match/join/${inviteToken}`

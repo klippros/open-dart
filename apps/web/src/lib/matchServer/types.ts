@@ -61,11 +61,13 @@ export enum CommandErrorCode {
 
 export enum ClientMessageType {
   Command = 'command',
+  Camera = 'camera',
 }
 
 export enum ServerMessageType {
   State = 'state',
   Error = 'error',
+  Camera = 'camera',
 }
 
 export enum MatchPlayerSlot {

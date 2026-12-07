@@ -1,0 +1,137 @@
+import { Box, IconButton, Stack } from '@chakra-ui/react'
+import { faXmark } from '@fortawesome/free-solid-svg-icons'
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
+import { useEffect, useRef } from 'react'
+import { undoButtonHeight } from '../../layout'
+import { scoringActionTypeProps } from '../../scoringType'
+import { PressScaleButton } from '../PressScaleButton/PressScaleButton'
+
+export interface OpponentCameraViewProps {
+  stream: MediaStream | null
+  /** Hard failure text (shown in red). */
+  statusMessage?: string | null
+  /** Non-error progress while stream is still null (ICE/signaling). */
+  connectingDetail?: string | null
+  undoDisabled: boolean
+  onUndo: () => void
+  onStopWatching: () => void
+}
+
+/** Live opponent feed that replaces the score picker while watching. */
+export const OpponentCameraView = ({
+  stream,
+  statusMessage = null,
+  connectingDetail = null,
+  undoDisabled,
+  onUndo,
+  onStopWatching,
+}: OpponentCameraViewProps) => {
+  const videoRef = useRef<HTMLVideoElement | null>(null)
+
+  useEffect(() => {
+    const video = videoRef.current
+    if (video === null) {
+      return undefined
+    }
+
+    video.srcObject = stream
+    if (stream !== null) {
+      void (async () => {
+        try {
+          await video.play()
+        } catch {
+          // Autoplay can fail until a gesture; the watch button already was one.
+        }
+      })()
+    }
+
+    return () => {
+      video.srcObject = null
+    }
+  }, [stream])
+
+  return (
+    <Stack gap={3} h="full" minH={0}>
+      <Box
+        flex="1"
+        minH={0}
+        w="full"
+        display="flex"
+        alignItems="flex-end"
+        justifyContent="center"
+        css={{ containerType: 'size' }}
+      >
+        <Box
+          position="relative"
+          aspectRatio="1 / 1"
+          w="min(100cqw, 100cqh)"
+          borderRadius="xl"
+          overflow="hidden"
+          bg="black"
+          borderWidth="1px"
+          borderColor="whiteAlpha.200"
+          flexShrink={0}
+        >
+          <video
+            ref={videoRef}
+            muted
+            playsInline
+            autoPlay
+            style={{
+              width: '100%',
+              height: '100%',
+              objectFit: 'cover',
+              display: 'block',
+            }}
+          />
+          {stream === null ? (
+            <Box
+              position="absolute"
+              inset={0}
+              display="flex"
+              alignItems="center"
+              justifyContent="center"
+              px={4}
+              textAlign="center"
+              color={statusMessage !== null ? 'red.300' : 'whiteAlpha.600'}
+              fontSize="sm"
+              pointerEvents="none"
+              whiteSpace="pre-wrap"
+            >
+              {statusMessage ??
+                (connectingDetail !== null && connectingDetail !== ''
+                  ? `Connecting…\n${connectingDetail}`
+                  : 'Connecting…')}
+            </Box>
+          ) : null}
+          <IconButton
+            aria-label="Stop seeing camera"
+            position="absolute"
+            top={2}
+            right={2}
+            size="sm"
+            variant="solid"
+            borderRadius="full"
+            bg="blackAlpha.500"
+            color="white"
+            backdropFilter="blur(4px)"
+            _hover={{ bg: 'blackAlpha.700' }}
+            onClick={onStopWatching}
+          >
+            <FontAwesomeIcon icon={faXmark} />
+          </IconButton>
+        </Box>
+      </Box>
+      <PressScaleButton
+        flexShrink={0}
+        variant="cta"
+        h={undoButtonHeight}
+        {...scoringActionTypeProps}
+        disabled={undoDisabled}
+        onClick={onUndo}
+      >
+        Undo
+      </PressScaleButton>
+    </Stack>
+  )
+}

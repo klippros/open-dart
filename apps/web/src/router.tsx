@@ -13,6 +13,7 @@ import { ImpressumPage } from './routes/ImpressumPage'
 import { PrivacyPolicyPage } from './routes/PrivacyPolicyPage'
 import { MatchSetupPage } from './routes/MatchSetupPage'
 import { NinetyNineDartsSetupPage } from './routes/NinetyNineDartsSetupPage'
+import { MatchCameraPage } from './routes/MatchCameraPage'
 import { OnlineMatchJoinPage } from './routes/OnlineMatchJoinPage'
 import { OnlineMatchNewPage } from './routes/OnlineMatchNewPage'
 import { OnlineMatchPage } from './routes/OnlineMatchPage'
@@ -44,6 +45,7 @@ export const router = createBrowserRouter(
             { path: 'game/big-numbers/setup', element: <BigNumbersSetupPage /> },
             { path: 'match/new', element: <OnlineMatchNewPage /> },
             { path: 'match/join/:token', element: <OnlineMatchJoinPage /> },
+            { path: 'match/camera', element: <MatchCameraPage /> },
             { path: 'match/:id', element: <OnlineMatchPage /> },
             { path: 'auth/callback', element: <AuthCallbackPage /> },
             { path: OWN_PROFILE_PATH, element: <OwnProfileRoute /> },

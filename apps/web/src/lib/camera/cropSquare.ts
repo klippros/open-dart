@@ -1,0 +1,72 @@
+/** Output size for the cropped dartboard square sent to peers. */
+export const CAMERA_OUTPUT_SIZE = 640
+
+/** Frames per second for the crop canvas capture track. */
+export const CAMERA_OUTPUT_FPS = 10
+
+/** Encoder ceiling so a noisy scene cannot exceed the TURN budget. */
+export const CAMERA_MAX_BITRATE_BPS = 450_000
+
+/** Zoom 1 is the largest centered square; higher values shrink the source window. */
+export const CAMERA_ZOOM_MIN = 1
+export const CAMERA_ZOOM_MAX = 4
+
+export interface CropSquareSource {
+  width: number
+  height: number
+}
+
+export interface CropSquareWindow {
+  sx: number
+  sy: number
+  sw: number
+  sh: number
+}
+
+/**
+ * Largest centered square in the camera frame, optionally zoomed in.
+ * Zoom 1 uses the full inscribed square; zoom > 1 uses a smaller centered square.
+ */
+export const resolveCenteredCropWindow = (
+  source: CropSquareSource,
+  zoom: number,
+): CropSquareWindow => {
+  const safeZoom = Math.min(CAMERA_ZOOM_MAX, Math.max(CAMERA_ZOOM_MIN, zoom))
+  const side = Math.min(source.width, source.height) / safeZoom
+  return {
+    sx: (source.width - side) / 2,
+    sy: (source.height - side) / 2,
+    sw: side,
+    sh: side,
+  }
+}
+
+/** Draw the centered crop into a square canvas. */
+export const drawCenteredCrop = (
+  ctx: CanvasRenderingContext2D,
+  video: CanvasImageSource & {
+    videoWidth?: number
+    videoHeight?: number
+    width?: number
+    height?: number
+  },
+  zoom: number,
+  outputSize: number = CAMERA_OUTPUT_SIZE,
+): void => {
+  const width =
+    typeof video.videoWidth === 'number' && video.videoWidth > 0
+      ? video.videoWidth
+      : (video.width ?? 0)
+  const height =
+    typeof video.videoHeight === 'number' && video.videoHeight > 0
+      ? video.videoHeight
+      : (video.height ?? 0)
+
+  if (width <= 0 || height <= 0) {
+    return
+  }
+
+  const crop = resolveCenteredCropWindow({ width, height }, zoom)
+  ctx.clearRect(0, 0, outputSize, outputSize)
+  ctx.drawImage(video, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, outputSize, outputSize)
+}
