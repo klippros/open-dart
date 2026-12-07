@@ -91,42 +91,28 @@ export const MatchCameraMenuContent = () => {
 
   const onSelectionChange = (value: string) => {
     if (value === '') {
-      setPendingDeviceId(null)
       return
     }
     setPendingDeviceId(value)
   }
 
-  const onPrimaryAction = () => {
-    if (draftDirty) {
-      if (!canApplyDraft) {
-        return
-      }
-      setPrivacyNoticeAccepted(true)
-      void applyCameraDraft()
+  const onApplyChanges = () => {
+    if (!canApplyDraft) {
       return
     }
+    setPrivacyNoticeAccepted(true)
+    void applyCameraDraft()
+  }
 
-    if (confirmedSource !== null && pendingIsConfirmed) {
-      clearConfirmed()
-      return
-    }
-
+  const onStartStreaming = () => {
     if (!canStartLocal) {
       return
     }
-
     setPrivacyNoticeAccepted(true)
     void confirmPendingLocal()
   }
 
-  const primaryDisabled = draftDirty ? !canApplyDraft : !pendingIsConfirmed && !canStartLocal
-
-  const primaryLabel = draftDirty
-    ? 'Apply changes'
-    : pendingIsConfirmed
-      ? 'Stop streaming'
-      : 'Start streaming'
+  const isStreaming = confirmedSource !== null
 
   const selectValue =
     pendingDeviceId ??
@@ -194,7 +180,7 @@ export const MatchCameraMenuContent = () => {
           onSelectionChange(event.target.value)
         }}
       >
-        <option value="" style={{ color: '#111' }}>
+        <option value="" disabled hidden>
           Select a camera
         </option>
         {localDevices
@@ -241,9 +227,21 @@ export const MatchCameraMenuContent = () => {
         </Text>
       ) : null}
 
-      <Button colorPalette="blue" disabled={primaryDisabled} onClick={onPrimaryAction}>
-        {primaryLabel}
-      </Button>
+      {draftDirty ? (
+        <Button colorPalette="blue" disabled={!canApplyDraft} onClick={onApplyChanges}>
+          Apply changes
+        </Button>
+      ) : null}
+
+      {isStreaming ? (
+        <Button variant="destructive" onClick={clearConfirmed}>
+          Stop streaming
+        </Button>
+      ) : (
+        <Button colorPalette="blue" disabled={!canStartLocal} onClick={onStartStreaming}>
+          Start streaming
+        </Button>
+      )}
     </Stack>
   )
 }

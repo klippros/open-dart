@@ -115,8 +115,18 @@ export const OpponentCameraView = ({
             bg="blackAlpha.500"
             color="white"
             backdropFilter="blur(4px)"
+            display="inline-flex"
+            alignItems="center"
+            justifyContent="center"
+            lineHeight={0}
             _hover={{ bg: 'blackAlpha.700' }}
             onClick={onStopWatching}
+            css={{
+              '& svg': {
+                display: 'block',
+                margin: 0,
+              },
+            }}
           >
             <FontAwesomeIcon icon={faXmark} />
           </IconButton>
