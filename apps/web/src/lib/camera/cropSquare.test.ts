@@ -50,16 +50,16 @@ describe('resolveCenteredCropWindow', () => {
 })
 
 describe('resolveCropOutputSize', () => {
-  it('never upscales past the source crop side or the 640 ceiling', () => {
-    const source = { width: 1280, height: 720 }
+  it('never upscales past the source crop side or the 360 ceiling', () => {
+    const source = { width: 640, height: 360 }
     const zoomed = resolveCenteredCropWindow(source, 2)
-    expect(zoomed.sw).toBe(360)
-    expect(resolveCropOutputSize(zoomed.sw)).toBe(360)
+    expect(zoomed.sw).toBe(180)
+    expect(resolveCropOutputSize(zoomed.sw)).toBe(180)
     expect(resolveCropOutputSize(zoomed.sw)).toBeLessThanOrEqual(CAMERA_OUTPUT_SIZE)
     expect(resolveCropOutputSize(zoomed.sw)).toBeLessThanOrEqual(zoomed.sw)
   })
 
-  it('caps a large source square at 640', () => {
+  it('caps a large source square at 360', () => {
     expect(resolveCropOutputSize(720)).toBe(CAMERA_OUTPUT_SIZE)
   })
 

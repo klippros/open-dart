@@ -15,9 +15,9 @@ describe('buildExactVideoConstraints', () => {
       audio: false,
       video: {
         deviceId: { exact: 'cam-1' },
-        width: { ideal: 1280 },
-        height: { ideal: 720 },
-        frameRate: { ideal: 15 },
+        width: { ideal: 640 },
+        height: { ideal: 360 },
+        frameRate: { ideal: 5 },
       },
     })
   })

@@ -1,14 +1,24 @@
-/** Max output size for the cropped dartboard square sent to peers. */
-export const CAMERA_OUTPUT_SIZE = 640
+/**
+ * Ideal getUserMedia size — 360p class. Capture stays cheap; zoom still crops
+ * from whatever the device actually opens.
+ */
+export const CAMERA_CAPTURE_WIDTH = 640
+export const CAMERA_CAPTURE_HEIGHT = 360
+
+/** Max output size for the cropped dartboard square sent to peers (360p). */
+export const CAMERA_OUTPUT_SIZE = 360
 
 /** Never upscale below this floor — tiny crops stay readable and cheap. */
-export const CAMERA_OUTPUT_MIN_SIZE = 240
+export const CAMERA_OUTPUT_MIN_SIZE = 180
 
-/** Frames per second for the crop canvas capture track. */
-export const CAMERA_OUTPUT_FPS = 10
+/**
+ * Frames per second for crop canvas capture and the outbound RTP encoding.
+ * Board presence only — dart flight is not the goal.
+ */
+export const CAMERA_OUTPUT_FPS = 5
 
 /** Encoder ceiling so a noisy scene cannot exceed the TURN budget. */
-export const CAMERA_MAX_BITRATE_BPS = 450_000
+export const CAMERA_MAX_BITRATE_BPS = 150_000
 
 /** Zoom 1 is the largest centered square; higher values shrink the source window. */
 export const CAMERA_ZOOM_MIN = 1

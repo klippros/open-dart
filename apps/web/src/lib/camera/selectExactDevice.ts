@@ -1,3 +1,5 @@
+import { CAMERA_CAPTURE_HEIGHT, CAMERA_CAPTURE_WIDTH, CAMERA_OUTPUT_FPS } from './cropSquare'
+
 export enum CameraDeviceStatus {
   Available = 'available',
   Unavailable = 'unavailable',
@@ -19,9 +21,9 @@ export const buildExactVideoConstraints = (deviceId: string): MediaStreamConstra
   audio: false,
   video: {
     deviceId: { exact: deviceId },
-    width: { ideal: 1280 },
-    height: { ideal: 720 },
-    frameRate: { ideal: 15 },
+    width: { ideal: CAMERA_CAPTURE_WIDTH },
+    height: { ideal: CAMERA_CAPTURE_HEIGHT },
+    frameRate: { ideal: CAMERA_OUTPUT_FPS },
   },
 })
 
