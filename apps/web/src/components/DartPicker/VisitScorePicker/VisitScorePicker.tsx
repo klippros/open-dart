@@ -35,7 +35,11 @@ const padKeyLabel = (key: PadKey): string => {
 const outlinePadKeyProps = (color: 'red' | 'green') => ({
   borderColor: `${color}.400`,
   color: `${color}.200`,
-  _hover: { borderColor: `${color}.300`, bg: 'transparent' },
+  _hover: {
+    borderColor: `${color}.300`,
+    bg: 'transparent',
+    _disabled: { borderColor: `${color}.400`, bg: 'transparent', transform: 'scale(1)' },
+  },
   _active: { bg: 'transparent' },
 })
 

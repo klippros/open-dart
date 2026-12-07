@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { PointerEvent } from 'react'
 import { useSettings } from '../../hooks/settingsContext'
 import type { ArmedMultiplier } from '../../lib/dartKeyboardInput'
@@ -93,6 +93,14 @@ export const useDartBoardPointer = ({
     setHoveredCenterZone(null)
   }, [])
 
+  useEffect(() => {
+    if (!inputDisabled) {
+      return
+    }
+    clearCenterDragState()
+    clearRingDragState()
+  }, [clearCenterDragState, clearRingDragState, inputDisabled])
+
   const releasePointerCapture = useCallback((event: PointerEvent<SVGSVGElement>) => {
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId)
@@ -115,7 +123,12 @@ export const useDartBoardPointer = ({
 
   const handleNumberHover = useCallback(
     (number: number | null) => {
-      if (!prefersHover() || ringDragRef.current !== null || centerDragRef.current !== null) {
+      if (
+        inputDisabled ||
+        !prefersHover() ||
+        ringDragRef.current !== null ||
+        centerDragRef.current !== null
+      ) {
         return
       }
 
@@ -125,12 +138,17 @@ export const useDartBoardPointer = ({
         setHoveredCenterZone(null)
       }
     },
-    [setFocusNumber],
+    [inputDisabled, setFocusNumber],
   )
 
   const handleCenterHover = useCallback(
     (zone: CenterZone | null) => {
-      if (!prefersHover() || ringDragRef.current !== null || centerDragRef.current !== null) {
+      if (
+        inputDisabled ||
+        !prefersHover() ||
+        ringDragRef.current !== null ||
+        centerDragRef.current !== null
+      ) {
         return
       }
 
@@ -140,7 +158,7 @@ export const useDartBoardPointer = ({
         setFocusNumber(null)
       }
     },
-    [setFocusNumber],
+    [inputDisabled, setFocusNumber],
   )
 
   const handleCenterPointerDown = useCallback(

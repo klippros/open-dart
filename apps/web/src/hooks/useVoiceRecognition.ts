@@ -63,7 +63,7 @@ export const useVoiceRecognition = ({
   const historyRef = useRef(createVoiceUndoHistory())
   const isolationRef = useRef<CommandIsolationState>(createCommandIsolationState())
   const recognitionRef = useRef<SpeechRecognitionController | null>(null)
-  const holdTimerRef = useRef<number | null>(null)
+  const holdTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const pendingTranscriptRef = useRef<string | null>(null)
   const bestInterimRef = useRef<string | null>(null)
   const modeRef = useRef(mode)
@@ -74,7 +74,7 @@ export const useVoiceRecognition = ({
   const playSequenceRef = useRef(playSequence)
   const inputDisabledRef = useRef(inputDisabled)
   const calloutActiveRef = useRef(false)
-  const interimCommitTimerRef = useRef<number | null>(null)
+  const interimCommitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const interimCommittedRef = useRef(false)
   const handleTranscriptRef = useRef<(transcript: string) => void>(() => undefined)
 

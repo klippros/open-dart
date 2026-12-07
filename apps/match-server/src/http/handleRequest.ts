@@ -9,6 +9,7 @@ import { isUuid } from '../ids'
 import { MATCH_USER_HEADER } from '../match/constants'
 
 const matchTicketPath = /^\/v1\/matches\/([^/]+)\/ticket$/u
+const matchTurnPath = /^\/v1\/matches\/([^/]+)\/turn-credentials$/u
 const matchSocketPath = /^\/v1\/matches\/([^/]+)\/ws$/u
 const matchJoinPath = /^\/v1\/matches\/([^/]+)\/join$/u
 const releaseUserMatchesPath = /^\/v1\/admin\/users\/([^/]+)\/release-matches$/u
@@ -47,6 +48,54 @@ const issueTicket = async (request: Request, env: Env, matchId: string): Promise
   const ticket = await issueMatchTicket({ userId: access.userId, matchId }, env.SUPABASE_JWT_SECRET)
 
   return jsonResponse(request, ticket)
+}
+
+const issueTurnCredentials = async (
+  request: Request,
+  env: Env,
+  matchId: string,
+): Promise<Response> => {
+  const access = await readAccessUserId(request, {
+    jwtSecret: env.SUPABASE_JWT_SECRET,
+    supabaseUrl: env.SUPABASE_URL,
+  })
+
+  if (!access.ok) {
+    return jsonResponse(request, { error: access.error }, 401)
+  }
+
+  const inspection = await env.MATCH.getByName(matchId).inspectForTurn(access.userId)
+
+  if (inspection.kind === 'missing') {
+    return jsonResponse(request, { error: 'not_found' }, 404)
+  }
+
+  if (inspection.kind === 'forbidden') {
+    return jsonResponse(request, { error: 'forbidden' }, 403)
+  }
+
+  if (inspection.kind === 'not_active') {
+    return jsonResponse(request, { error: 'match_not_active' }, 409)
+  }
+
+  if (inspection.kind === 'camera_required') {
+    return jsonResponse(request, { error: 'camera_required' }, 409)
+  }
+
+  const minted = await env.MATCH.getByName(matchId).mintParticipantTurn(access.userId)
+
+  if (!minted.ok) {
+    if (minted.code === 'rate_limited') {
+      return jsonResponse(request, { error: 'rate_limited' }, 429)
+    }
+    if (minted.code === 'camera_required') {
+      return jsonResponse(request, { error: 'camera_required' }, 409)
+    }
+    const status = minted.code === 'turn_not_configured' ? 503 : 502
+    return jsonResponse(request, { error: minted.code }, status)
+  }
+
+  return jsonResponse(request, { iceServers: minted.iceServers })
 }
 
 const acceptMatchSocket = async (
@@ -146,6 +195,16 @@ export const handleRequest = async (request: Request, env: Env): Promise<Respons
 
     const ticketResponse = await issueTicket(request, env, ticketMatchId)
     return ticketResponse
+  }
+
+  const turnMatchId = readMatchId(url.pathname, matchTurnPath)
+
+  if (turnMatchId !== null) {
+    if (request.method !== 'POST') {
+      return jsonResponse(request, { error: 'method_not_allowed' }, 405)
+    }
+
+    return issueTurnCredentials(request, env, turnMatchId)
   }
 
   const socketMatchId = readMatchId(url.pathname, matchSocketPath)

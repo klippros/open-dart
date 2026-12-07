@@ -6,6 +6,8 @@ import {
 } from '../lib/matchServer/api'
 import { ClientMessageType, MatchCommandName, ServerMessageType } from '../lib/matchServer/types'
 import type { MatchCommand, PublicMatchState, ServerMessage } from '../lib/matchServer/types'
+import { parseIncomingCameraMessage, toCameraClientPayload } from '../lib/camera/cameraProtocol'
+import type { IncomingCameraMessage, OutgoingCameraMessage } from '../lib/camera/cameraProtocol'
 import { shouldAttemptMatchReconnect } from './onlineMatchReconnect'
 
 export enum OnlineMatchConnectionStatus {
@@ -21,6 +23,13 @@ export interface OnlineMatchConnection {
   state: PublicMatchState | null
   error: string | null
   sendCommand: (command: MatchCommand) => void
+  sendCameraMessage: (message: OutgoingCameraMessage) => void
+  /**
+   * Monotonic inbox signal — increments when camera WS messages are queued.
+   * Call `takeCameraSignals()` to drain them (avoids dropping ICE under Presence).
+   */
+  cameraSignalEpoch: number
+  takeCameraSignals: () => IncomingCameraMessage[]
   reconnect: () => void
 }
 
@@ -61,7 +70,9 @@ const toClientMessage = (command: MatchCommand, id: string) => {
   return base
 }
 
-const parseServerMessage = (raw: string): ServerMessage | null => {
+const parseServerMessage = (
+  raw: string,
+): ServerMessage | { type: 'camera'; message: IncomingCameraMessage } | null => {
   try {
     const parsed: unknown = JSON.parse(raw)
 
@@ -86,6 +97,11 @@ const parseServerMessage = (raw: string): ServerMessage | null => {
       }
     }
 
+    const camera = parseIncomingCameraMessage(parsed)
+    if (camera !== null) {
+      return { type: 'camera', message: camera }
+    }
+
     return null
   } catch {
     return null
@@ -98,6 +114,8 @@ export const useOnlineMatchConnection = (matchId: string | undefined): OnlineMat
   )
   const [state, setState] = useState<PublicMatchState | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [cameraSignalEpoch, setCameraSignalEpoch] = useState(0)
+  const cameraInboxRef = useRef<IncomingCameraMessage[]>([])
   const socketRef = useRef<WebSocket | null>(null)
   const stateRef = useRef<PublicMatchState | null>(null)
   const reconnectAttemptRef = useRef(0)
@@ -179,13 +197,28 @@ export const useOnlineMatchConnection = (matchId: string | undefined): OnlineMat
           return
         }
 
+        if (message.type === 'camera') {
+          cameraInboxRef.current.push(message.message)
+          setCameraSignalEpoch((epoch) => epoch + 1)
+          return
+        }
+
         if (message.type === ServerMessageType.State) {
           updateState(message.state)
           setError(null)
           return
         }
 
-        setError(message.message ?? message.code ?? 'Match command failed')
+        const errorText = message.message ?? message.code ?? 'Match command failed'
+        // Camera signaling failures (offer rejected, peer missing, etc.) arrive as
+        // generic match errors — surface them where WebRTC debug is filtered.
+        if (import.meta.env.DEV) {
+          console.info('[camera-webrtc] server-error', {
+            code: message.code,
+            message: message.message,
+          })
+        }
+        setError(errorText)
       }
 
       socket.onerror = () => {
@@ -269,6 +302,22 @@ export const useOnlineMatchConnection = (matchId: string | undefined): OnlineMat
     socket.send(JSON.stringify(toClientMessage(command, crypto.randomUUID())))
   }, [])
 
+  const sendCameraMessage = useCallback((message: OutgoingCameraMessage) => {
+    const socket = socketRef.current
+
+    if (socket === null || socket.readyState !== WebSocket.OPEN) {
+      return
+    }
+
+    socket.send(JSON.stringify(toCameraClientPayload(message)))
+  }, [])
+
+  const takeCameraSignals = useCallback((): IncomingCameraMessage[] => {
+    const batch = cameraInboxRef.current
+    cameraInboxRef.current = []
+    return batch
+  }, [])
+
   const reconnect = useCallback(() => {
     reconnectAttemptRef.current = 0
     void connect()
@@ -279,6 +328,9 @@ export const useOnlineMatchConnection = (matchId: string | undefined): OnlineMat
     state,
     error,
     sendCommand,
+    sendCameraMessage,
+    cameraSignalEpoch,
+    takeCameraSignals,
     reconnect,
   }
 }

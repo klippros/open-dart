@@ -4,8 +4,7 @@ import { listUserOnlineMatches, getMyOnlineMatchDetail } from '../matchServer/ap
 import type { ListOnlineMatchSummariesOptions } from '../matchServer/api'
 import type { OnlineMatchHistoryRow, OnlineMatchSummary } from '../matchServer/types'
 import { parseRequireMutualFollowPreference } from '../social/invitePrivacyPreference'
-import { supabaseClient } from '../supabase/client'
-import { readEnvironmentVariable } from '../env'
+import { supabaseAnonKey, supabaseClient, supabaseUrl } from '../supabase/client'
 import { parsePlayerProfileStats } from './parseProfileStats'
 
 export class ProfileApiError extends Error {
@@ -41,10 +40,7 @@ export const fetchPlayerProfileStats = async (userId: string): Promise<PlayerPro
     throw new ProfileApiError('Sign in required', 401, 'unauthorized')
   }
 
-  const supabaseUrl = readEnvironmentVariable(import.meta.env.VITE_SUPABASE_URL)
-  const anonKey = readEnvironmentVariable(import.meta.env.VITE_SUPABASE_ANON_KEY)
-
-  if (supabaseUrl === undefined || anonKey === undefined) {
+  if (supabaseUrl === undefined || supabaseAnonKey === undefined) {
     throw new ProfileApiError('Supabase is not configured', 503, 'not_configured')
   }
 
@@ -52,7 +48,7 @@ export const fetchPlayerProfileStats = async (userId: string): Promise<PlayerPro
     method: 'POST',
     headers: {
       Authorization: `Bearer ${session.access_token}`,
-      apikey: anonKey,
+      apikey: supabaseAnonKey,
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({ userId }),

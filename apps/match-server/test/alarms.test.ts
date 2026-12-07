@@ -35,10 +35,11 @@ const toPublicDarts = (darts: ReturnType<typeof checkoutDouble20>) =>
   }))
 
 describe('deadline priority', () => {
-  it('orders index sync retry before finalize, async, idle, and waiting', () => {
+  it('orders index sync retry before finalize, async, camera, idle, and waiting', () => {
     const kinds = [
       DeadlineKind.WaitingExpiresAt,
       DeadlineKind.IdleExpiresAt,
+      DeadlineKind.CameraLimit,
       DeadlineKind.AsyncDeadlineAt,
       DeadlineKind.FinalizeAt,
       DeadlineKind.IndexSyncRetry,
@@ -48,6 +49,7 @@ describe('deadline priority', () => {
       DeadlineKind.IndexSyncRetry,
       DeadlineKind.FinalizeAt,
       DeadlineKind.AsyncDeadlineAt,
+      DeadlineKind.CameraLimit,
       DeadlineKind.IdleExpiresAt,
       DeadlineKind.WaitingExpiresAt,
     ])

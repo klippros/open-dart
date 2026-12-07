@@ -98,7 +98,16 @@ export const OnlineMatchPage = () => {
     return <Navigate to="/" replace />
   }
 
-  const { state, status, error, sendCommand, reconnect } = connection
+  const {
+    state,
+    status,
+    error,
+    sendCommand,
+    sendCameraMessage,
+    cameraSignalEpoch,
+    takeCameraSignals,
+    reconnect,
+  } = connection
 
   if (state === null) {
     return (
@@ -195,6 +204,10 @@ export const OnlineMatchPage = () => {
           opponentUserId !== undefined ? resolveDisplayName(opponentUserId) : undefined
         }
         sendCommand={sendCommand}
+        sendCameraMessage={sendCameraMessage}
+        cameraSignalEpoch={cameraSignalEpoch}
+        takeCameraSignals={takeCameraSignals}
+        matchSocketConnected={status === OnlineMatchConnectionStatus.Connected}
       />
     </>
   )

@@ -10,6 +10,7 @@ import { PendingOnlineMatchInvitesBanner } from './components/PendingOnlineMatch
 import { isLegacyPlayRoute } from './lib/klipprosHost'
 import { AuthProvider } from './hooks/AuthProvider'
 import { GameChromeProvider } from './hooks/GameChromeProvider'
+import { MatchCameraProvider } from './hooks/MatchCameraProvider'
 import { SettingsProvider } from './hooks/SettingsProvider'
 import { VoiceControlProvider } from './hooks/VoiceControlProvider'
 
@@ -23,51 +24,58 @@ export const App = () => {
     <AuthProvider>
       <SettingsProvider>
         <VoiceControlProvider>
-          <GameChromeProvider>
-            <KlipprosSignedInRedirect />
-            <Box
-              h="100dvh"
-              overflow="hidden"
-              display="flex"
-              flexDirection="column"
-              position="relative"
-            >
-              <AppHeader />
-
-              <Flex
-                as="main"
-                flex="1"
-                minH={0}
+          <MatchCameraProvider>
+            <GameChromeProvider>
+              <KlipprosSignedInRedirect />
+              <Box
+                h="100dvh"
+                overflow="hidden"
+                display="flex"
+                flexDirection="column"
                 position="relative"
-                zIndex={1}
-                overflowX="clip"
-                overflowY={isGameRoute ? 'hidden' : 'auto'}
-                className="hide-scrollbar"
               >
-                <Flex direction="column" w="full" minH="100%" h={isGameRoute ? '100%' : undefined}>
-                  {!isGameRoute ? <MoveToOpenDartBanner /> : null}
-                  {!isGameRoute ? <PendingOnlineMatchInvitesBanner /> : null}
-                  <Box
-                    flex="1"
-                    minH={isGameRoute ? 0 : undefined}
+                <AppHeader />
+
+                <Flex
+                  as="main"
+                  flex="1"
+                  minH={0}
+                  position="relative"
+                  zIndex={1}
+                  overflowX="clip"
+                  overflowY={isGameRoute ? 'hidden' : 'auto'}
+                  className="hide-scrollbar"
+                >
+                  <Flex
+                    direction="column"
+                    w="full"
+                    minH="100%"
                     h={isGameRoute ? '100%' : undefined}
-                    display={isGameRoute ? 'flex' : undefined}
-                    flexDirection={isGameRoute ? 'column' : undefined}
                   >
-                    <AppErrorBoundary
-                      key={errorBoundaryKey}
-                      onReset={() => {
-                        setErrorBoundaryNonce((current) => current + 1)
-                      }}
+                    {!isGameRoute ? <MoveToOpenDartBanner /> : null}
+                    {!isGameRoute ? <PendingOnlineMatchInvitesBanner /> : null}
+                    <Box
+                      flex="1"
+                      minH={isGameRoute ? 0 : undefined}
+                      h={isGameRoute ? '100%' : undefined}
+                      display={isGameRoute ? 'flex' : undefined}
+                      flexDirection={isGameRoute ? 'column' : undefined}
                     >
-                      <Outlet />
-                    </AppErrorBoundary>
-                  </Box>
-                  {!isGameRoute && <Footer />}
+                      <AppErrorBoundary
+                        key={errorBoundaryKey}
+                        onReset={() => {
+                          setErrorBoundaryNonce((current) => current + 1)
+                        }}
+                      >
+                        <Outlet />
+                      </AppErrorBoundary>
+                    </Box>
+                    {!isGameRoute && <Footer />}
+                  </Flex>
                 </Flex>
-              </Flex>
-            </Box>
-          </GameChromeProvider>
+              </Box>
+            </GameChromeProvider>
+          </MatchCameraProvider>
         </VoiceControlProvider>
       </SettingsProvider>
     </AuthProvider>

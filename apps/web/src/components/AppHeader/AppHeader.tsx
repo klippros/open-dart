@@ -3,6 +3,7 @@ import { useGameChrome } from '../../hooks/gameChromeContext'
 import { toolbarControlSize } from '../../layout'
 import { AppNavbar } from '../AppNavbar/AppNavbar'
 import { ContentContainer } from '../ContentContainer'
+import { GameCameraControl } from '../GameCameraControl/GameCameraControl'
 import { GameFullscreenControl } from '../GameFullscreenControl/GameFullscreenControl'
 import { GameHelpControl } from '../GameHelpControl/GameHelpControl'
 import { GameVoiceControl } from '../GameVoiceControl/GameVoiceControl'
@@ -25,6 +26,7 @@ export const AppHeader = () => {
               {!isActiveMatch && <MobileNavMenu />}
               {isActiveMatch && <GameHelpControl />}
               {isActiveMatch && <GameVoiceControl />}
+              {isActiveMatch && <GameCameraControl />}
               {isActiveMatch && <GameFullscreenControl />}
               <Box display={isActiveMatch ? 'block' : { base: 'none', md: 'block' }}>
                 <SettingsMenu />

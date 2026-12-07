@@ -249,6 +249,40 @@ export const fetchMatchTicket = async (matchId: string): Promise<MatchTicketResp
   return asMatchTicketResponse(payload)
 }
 
+export interface TurnCredentialsResponse {
+  iceServers: RTCIceServer[]
+}
+
+const isIceServer = (value: unknown): value is RTCIceServer => {
+  if (!isRecord(value)) {
+    return false
+  }
+  return typeof value.urls === 'string' || Array.isArray(value.urls)
+}
+
+const asTurnCredentialsResponse = (payload: unknown): TurnCredentialsResponse => {
+  if (!isRecord(payload) || !Array.isArray(payload.iceServers)) {
+    throw new MatchServerApiError('Invalid TURN credentials response', 500, 'invalid_response')
+  }
+
+  const iceServers = payload.iceServers.filter(isIceServer)
+  if (iceServers.length === 0) {
+    throw new MatchServerApiError('Invalid TURN credentials response', 500, 'invalid_response')
+  }
+
+  return { iceServers }
+}
+
+export const fetchTurnCredentials = async (matchId: string): Promise<TurnCredentialsResponse> => {
+  const accessToken = await requireAccessToken()
+  const payload = await matchServerFetch(`/v1/matches/${matchId}/turn-credentials`, {
+    method: 'POST',
+    accessToken,
+  })
+
+  return asTurnCredentialsResponse(payload)
+}
+
 export const buildMatchWebSocketUrl = (matchId: string, ticket: string): string => {
   const baseUrl = requireMatchServerUrl()
   const url = new URL(`${baseUrl}/v1/matches/${matchId}/ws`)

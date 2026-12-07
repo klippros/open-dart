@@ -1,7 +1,16 @@
 # Local match-server secrets. Copy to .dev.vars and fill in values.
 # Never commit .dev.vars. These are not VITE_ variables and must not
 # be added to the web app bundle.
+#
+# Against `supabase start` (Docker), use http://127.0.0.1:54321 and the
+# JWT secret / service_role key printed by `supabase status`.
 
 SUPABASE_URL=
 SUPABASE_JWT_SECRET=
 SUPABASE_SERVICE_ROLE_KEY=
+
+# Cloudflare Realtime TURN key (dashboard > Realtime > TURN Server).
+# TURN_KEY_ID = key uid. TURN_API_TOKEN = the key's own secret (shown once at
+# creation) — NOT a general Cloudflare account API token.
+TURN_KEY_ID=
+TURN_API_TOKEN=
