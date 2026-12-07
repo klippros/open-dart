@@ -5,8 +5,9 @@ export const DEADLINE_KIND_PRIORITY: Record<DeadlineKind, number> = {
   [DeadlineKind.IndexSyncRetry]: 0,
   [DeadlineKind.FinalizeAt]: 1,
   [DeadlineKind.AsyncDeadlineAt]: 2,
-  [DeadlineKind.IdleExpiresAt]: 3,
-  [DeadlineKind.WaitingExpiresAt]: 4,
+  [DeadlineKind.CameraLimit]: 3,
+  [DeadlineKind.IdleExpiresAt]: 4,
+  [DeadlineKind.WaitingExpiresAt]: 5,
 }
 
 export const compareDeadlineKindPriority = (left: DeadlineKind, right: DeadlineKind): number =>

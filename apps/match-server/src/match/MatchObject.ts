@@ -12,8 +12,10 @@ import {
   CameraEndReason,
   CameraMessageKind,
   createPairingToken,
+  earliestCameraLimitAt,
   hasCameraData,
   isViewerWatching,
+  listCameraLimitDueUserIds,
   listConfirmedCameras,
   parseCameraMessage,
   readConfirmedCameraId,
@@ -603,6 +605,10 @@ export class MatchObject extends DurableObject<Env> {
           resolveAsyncDeadline(sql, now)
         }
       }
+
+      if (kind === DeadlineKind.CameraLimit) {
+        this.enforceCameraStreamLimits(now)
+      }
     }
 
     if (indexRetryDue) {
@@ -973,10 +979,29 @@ export class MatchObject extends DurableObject<Env> {
     }
   }
 
+  private scheduleCameraLimitDeadline(): void {
+    const sql = this.ctx.storage.sql
+    const next = earliestCameraLimitAt(sql)
+    if (next === null) {
+      deleteDeadline(sql, DeadlineKind.CameraLimit)
+    } else {
+      upsertDeadline(sql, DeadlineKind.CameraLimit, next)
+    }
+    void scheduleEarliestAlarm(this.ctx)
+  }
+
+  private enforceCameraStreamLimits(now: number): void {
+    const sql = this.ctx.storage.sql
+    for (const userId of listCameraLimitDueUserIds(sql, now)) {
+      this.clearConfirmedAndNotify(userId, CameraEndReason.StreamLimit)
+    }
+    this.scheduleCameraLimitDeadline()
+  }
+
   private clearConfirmedAndNotify(userId: string, reason: CameraEndReason): void {
     const sql = this.ctx.storage.sql
     const opponentId = this.opponentUserId(userId)
-    clearConfirmedCamera(sql, userId)
+    clearConfirmedCamera(sql, userId, Date.now())
 
     const ended = serializeCameraMessage(CameraMessageKind.CameraEnded, { userId, reason })
 
@@ -987,6 +1012,7 @@ export class MatchObject extends DurableObject<Env> {
     }
 
     this.sendPresence(this.playerSockets())
+    this.scheduleCameraLimitDeadline()
   }
 
   /** Clears camera state, closes camera sockets, and notifies peers once the match is not active+sync. */
@@ -1011,6 +1037,7 @@ export class MatchObject extends DurableObject<Env> {
     }
 
     clearAllCameraData(sql)
+    deleteDeadline(sql, DeadlineKind.CameraLimit)
     broadcast(
       this.ctx.getWebSockets(),
       serializeCameraMessage(CameraMessageKind.CameraEnded, { reason }),
@@ -1060,10 +1087,21 @@ export class MatchObject extends DurableObject<Env> {
     }
 
     switch (message.kind) {
-      case CameraMessageKind.AnnounceConfirmed:
-        setConfirmedCamera(sql, userId, message.cameraId)
+      case CameraMessageKind.AnnounceConfirmed: {
+        const announced = setConfirmedCamera(sql, userId, message.cameraId, Date.now())
+        if (!announced.ok) {
+          this.sendCameraError(
+            socket,
+            CommandErrorCode.Conflict,
+            'Camera time limit reached for this match',
+            id,
+          )
+          return
+        }
+        this.scheduleCameraLimitDeadline()
         this.sendPresence(this.playerSockets())
         return
+      }
       case CameraMessageKind.ClearConfirmed:
         this.clearConfirmedAndNotify(userId, CameraEndReason.CameraCleared)
         return

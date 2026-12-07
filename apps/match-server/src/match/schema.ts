@@ -156,6 +156,12 @@ export const migrateMatchSchema = (sql: SqlStorage): void => {
     `)
     sql.exec('INSERT INTO _sql_schema_migrations (id, applied_at) VALUES (6, ?)', Date.now())
   }
+
+  if (version < 7) {
+    sql.exec('ALTER TABLE match_camera ADD COLUMN confirmed_at INTEGER')
+    sql.exec('ALTER TABLE match_camera ADD COLUMN transmit_ms_total INTEGER NOT NULL DEFAULT 0')
+    sql.exec('INSERT INTO _sql_schema_migrations (id, applied_at) VALUES (7, ?)', Date.now())
+  }
 }
 
 export const markIndexSyncPending = (sql: SqlStorage, version: number): void => {

@@ -28,6 +28,9 @@ export interface MatchCameraContextValue {
   /** Promote menu drafts (device/zoom) to the live outbound stream. */
   applyCameraDraft: () => Promise<void>
   clearConfirmed: () => void
+  /** True after 2 minutes of continuous outbound; Awaken or next turn resumes. */
+  transmitPaused: boolean
+  awakenTransmit: () => void
   /** True when menu device/zoom drafts differ from the live confirmed settings. */
   draftDirty: boolean
   /** Draft zoom edited in the menu (not sent until Apply / Start). */

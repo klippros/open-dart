@@ -19,6 +19,8 @@ export enum DeadlineKind {
   AsyncDeadlineAt = 'async_deadline_at',
   IdleExpiresAt = 'idle_expires_at',
   IndexSyncRetry = 'index_sync_retry',
+  /** Next camera confirmed/budget limit across players in this match. */
+  CameraLimit = 'camera_limit',
 }
 
 export enum MatchEndingKind {

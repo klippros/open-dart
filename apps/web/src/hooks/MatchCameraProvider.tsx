@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { CameraStreamStatus } from '../lib/camera/cameraPrivacyNotice'
-import { CameraMessageKind, CameraSocketRole } from '../lib/camera/cameraProtocol'
+import { CameraEndReason, CameraMessageKind, CameraSocketRole } from '../lib/camera/cameraProtocol'
 import type { IncomingCameraMessage, OutgoingCameraMessage } from '../lib/camera/cameraProtocol'
 import { isCameraDraftDirty, resolvePendingDeviceForConfirmed } from '../lib/camera/cameraDraft'
 import { CAMERA_ZOOM_MIN } from '../lib/camera/cropSquare'
@@ -34,7 +34,12 @@ import {
   summarizeIceServers,
 } from '../lib/camera/webrtcDebug'
 import { fetchTurnCredentials } from '../lib/matchServer/api'
+import { shouldReuseIceServerCache } from '../lib/camera/iceServerCache'
 import { resolveOpponentWatchingFromPresence } from '../lib/camera/resolveOpponentWatchingFromPresence'
+import {
+  resolveShouldSendOutboundVideoWithPause,
+  resolveTransmitPauseTransition,
+} from '../lib/camera/transmitPause'
 import { waitForTrack } from '../lib/camera/waitForTrack'
 import { MatchCameraContext, MatchCameraSourceKind } from './matchCameraContext'
 import type { MatchCameraConfirmedSource, MatchCameraSessionBinding } from './matchCameraContext'
@@ -73,10 +78,16 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
   const [opponentWantsToWatch, setOpponentWantsToWatch] = useState(false)
   const [opponentRemoteStream, setOpponentRemoteStream] = useState<MediaStream | null>(null)
   const [streamStatus, setStreamStatus] = useState(CameraStreamStatus.NotStreaming)
+  const [transmitPaused, setTransmitPaused] = useState(false)
+  const transmitPausedRef = useRef(false)
+  transmitPausedRef.current = transmitPaused
 
   const viewerPcRef = useRef<RTCPeerConnection | null>(null)
   const publisherPcRef = useRef<RTCPeerConnection | null>(null)
   const iceServersRef = useRef<RTCIceServer[]>([])
+  const iceServersFetchedAtRef = useRef<number | null>(null)
+  const transmitSegmentStartedAtRef = useRef<number | null>(null)
+  const prevLocalTurnRef = useRef(false)
   const opponentRelayOnlyRef = useRef(true)
   const watchingRef = useRef(false)
   /** True after we successfully told the server we are watching (WatchStart). */
@@ -268,6 +279,11 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
     [discardMenuDraft],
   )
 
+  const clearIceServerCache = useCallback(() => {
+    iceServersRef.current = []
+    iceServersFetchedAtRef.current = null
+  }, [])
+
   const clearConfirmedInternal = useCallback(
     (announce: boolean) => {
       if (announce && confirmedRef.current !== null) {
@@ -282,9 +298,17 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
       setPendingDeviceId(null)
       setPrivacyNoticeAccepted(false)
       setPreviewError(null)
+      setTransmitPaused(false)
+      transmitSegmentStartedAtRef.current = null
+      clearIceServerCache()
     },
-    [sendCamera, stopLocalCapture],
+    [clearIceServerCache, sendCamera, stopLocalCapture],
   )
+
+  const awakenTransmit = useCallback(() => {
+    setTransmitPaused(false)
+    transmitSegmentStartedAtRef.current = null
+  }, [])
 
   const openExactDevice = useCallback(
     (deviceId: string): Promise<MediaStream> =>
@@ -455,7 +479,11 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
     if (matchId === undefined) {
       throw new Error('Match is not bound for TURN credentials')
     }
-    if (iceServersRef.current.length > 0) {
+    const now = Date.now()
+    if (
+      iceServersRef.current.length > 0 &&
+      shouldReuseIceServerCache(iceServersFetchedAtRef.current, now)
+    ) {
       return iceServersRef.current
     }
     const response = await fetchTurnCredentials(matchId)
@@ -463,6 +491,7 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
       throw new Error('TURN returned no ICE servers')
     }
     iceServersRef.current = response.iceServers
+    iceServersFetchedAtRef.current = now
     return response.iceServers
   }, [])
 
@@ -692,7 +721,7 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
       watchingRef.current = watching
       setPreviewError(null)
       if (watching) {
-        iceServersRef.current = []
+        clearIceServerCache()
         serverWatchingRef.current = true
         sendCamera({ kind: CameraMessageKind.WatchStart })
         void startWatchingAsViewer()
@@ -702,7 +731,7 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
         closeViewerPeer()
       }
     },
-    [closeViewerPeer, sendCamera, startWatchingAsViewer],
+    [clearIceServerCache, closeViewerPeer, sendCamera, startWatchingAsViewer],
   )
 
   startWatchingAsViewerRef.current = startWatchingAsViewer
@@ -762,15 +791,58 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
     stopDraftPreview,
   ])
 
-  // Pause outbound track when not our turn or opponent is not watching.
+  // Resume transmit pause when a new local turn begins.
+  useEffect(() => {
+    const isLocalTurn = binding?.isLocalTurn ?? false
+    const wasLocalTurn = prevLocalTurnRef.current
+    prevLocalTurnRef.current = isLocalTurn
+    if (!wasLocalTurn && isLocalTurn) {
+      setTransmitPaused(false)
+      transmitSegmentStartedAtRef.current = null
+    }
+  }, [binding?.isLocalTurn])
+
+  // Track continuous transmit and pause after 2 minutes.
+  useEffect(() => {
+    const baseShouldSend = resolveShouldSendOutboundVideo({
+      hasConfirmedCamera: confirmedSource !== null,
+      opponentWatching: opponentWantsToWatch,
+      isLocalTurn: binding?.isLocalTurn ?? false,
+      hasCroppedTrack: croppedTrack !== null,
+    })
+    const transition = resolveTransmitPauseTransition({
+      baseShouldSend,
+      transmitPaused,
+      segmentStartedAt: transmitSegmentStartedAtRef.current,
+      now: Date.now(),
+    })
+    transmitSegmentStartedAtRef.current = transition.segmentStartedAt
+    if (transition.transmitPaused && !transmitPaused) {
+      setTransmitPaused(true)
+      return undefined
+    }
+    if (transition.timeoutMs === null) {
+      return undefined
+    }
+    const timer = window.setTimeout(() => {
+      setTransmitPaused(true)
+      transmitSegmentStartedAtRef.current = null
+    }, transition.timeoutMs)
+    return () => {
+      window.clearTimeout(timer)
+    }
+  }, [binding?.isLocalTurn, confirmedSource, croppedTrack, opponentWantsToWatch, transmitPaused])
+
+  // Pause outbound track when not our turn, opponent is not watching, or transmit paused.
   useEffect(() => {
     const connection = publisherPcRef.current
     const hasConfirmed = confirmedSource !== null
-    const shouldSend = resolveShouldSendOutboundVideo({
+    const shouldSend = resolveShouldSendOutboundVideoWithPause({
       hasConfirmedCamera: hasConfirmed,
       opponentWatching: opponentWantsToWatch,
       isLocalTurn: binding?.isLocalTurn ?? false,
       hasCroppedTrack: croppedTrack !== null,
+      transmitPaused,
     })
 
     if (hasConfirmed && opponentWantsToWatch) {
@@ -786,7 +858,7 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
     }
 
     void replaceOutboundVideoTrack(connection, shouldSend ? croppedTrack : null)
-  }, [binding?.isLocalTurn, confirmedSource, croppedTrack, opponentWantsToWatch])
+  }, [binding?.isLocalTurn, confirmedSource, croppedTrack, opponentWantsToWatch, transmitPaused])
 
   // Drain match-socket camera signaling in order (Presence must not drop ICE/offers).
   useEffect(() => {
@@ -886,11 +958,12 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
 
           let outboundTrack: MediaStreamTrack | null = null
           if (confirmedRef.current !== null) {
-            const wantsSend = resolveShouldSendOutboundVideo({
+            const wantsSend = resolveShouldSendOutboundVideoWithPause({
               hasConfirmedCamera: true,
               opponentWatching: opponentWantsToWatchRef.current,
               isLocalTurn: bindingRef.current?.isLocalTurn ?? false,
               hasCroppedTrack: true,
+              transmitPaused: transmitPausedRef.current,
             })
             if (wantsSend) {
               outboundTrack = await waitForTrack(
@@ -974,6 +1047,9 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
             opponentWantsToWatchRef.current = false
             setOpponentWantsToWatch(false)
             setOpponentCameraAvailable(false)
+            if (incoming.reason === CameraEndReason.StreamLimit) {
+              setPreviewError('Camera stopped after the time limit')
+            }
           } else if (incoming.userId === bindingRef.current?.opponentUserId) {
             setOpponentCameraAvailable(false)
             setWatchingOpponent(false)
@@ -989,6 +1065,7 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
         case CameraMessageKind.TurnCredentials:
           if (incoming.iceServers.length > 0) {
             iceServersRef.current = incoming.iceServers
+            iceServersFetchedAtRef.current = Date.now()
           }
           break
         case CameraMessageKind.TurnUpdate:
@@ -1040,6 +1117,7 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
         stopStreamTracks(draftPreviewStreamRef.current)
       }
       serverWatchingRef.current = false
+      clearIceServerCache()
       closeAllPeers()
     }
 
@@ -1047,7 +1125,7 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
     return () => {
       window.removeEventListener('pagehide', onPageHide)
     }
-  }, [closeAllPeers, sendCamera])
+  }, [clearIceServerCache, closeAllPeers, sendCamera])
 
   // Match socket drop clears server-side camera/watch state; mark local server
   // consent stale so Presence can re-announce after reconnect.
@@ -1056,7 +1134,8 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
       return
     }
     serverWatchingRef.current = false
-  }, [binding])
+    clearIceServerCache()
+  }, [binding, clearIceServerCache])
 
   const value = useMemo(
     () => ({
@@ -1070,6 +1149,8 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
       confirmPendingLocal,
       applyCameraDraft,
       clearConfirmed,
+      transmitPaused,
+      awakenTransmit,
       draftDirty,
       zoom: draftZoom,
       setZoom: setDraftZoom,
@@ -1098,6 +1179,8 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
       confirmPendingLocal,
       applyCameraDraft,
       clearConfirmed,
+      transmitPaused,
+      awakenTransmit,
       draftDirty,
       draftZoom,
       streamStatus,

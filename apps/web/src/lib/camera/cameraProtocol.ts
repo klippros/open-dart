@@ -26,6 +26,7 @@ export enum CameraEndReason {
   PlayModeChanged = 'play_mode_changed',
   CameraCleared = 'camera_cleared',
   CameraDisconnected = 'camera_disconnected',
+  StreamLimit = 'stream_limit',
 }
 
 export interface CameraPresenceEntry {
@@ -110,7 +111,8 @@ const isCameraEndReason = (value: unknown): value is CameraEndReason =>
   value === 'match_not_active' ||
   value === 'play_mode_changed' ||
   value === 'camera_cleared' ||
-  value === 'camera_disconnected'
+  value === 'camera_disconnected' ||
+  value === 'stream_limit'
 
 const isIceServer = (value: unknown): value is RTCIceServer => {
   if (!isRecord(value)) {

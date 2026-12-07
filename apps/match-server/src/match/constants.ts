@@ -31,4 +31,11 @@ export const CAMERA_MESSAGE_MAX_CHARS = 32 * 1024
 
 export const CAMERA_CLOSE_CODE = 4001
 
-export const TURN_CREDENTIAL_TTL_SECONDS = 2 * 60 * 60
+/** Ephemeral ICE username/credential lifetime from Cloudflare TURN mint. */
+export const TURN_CREDENTIAL_TTL_SECONDS = 15 * 60
+
+/** Hard stop: camera left confirmed (Start streaming) this long. */
+export const CAMERA_CONFIRMED_MAX_MS = 45 * 60 * 1000
+
+/** Hard stop: cumulative confirmed-on time per player per match. */
+export const CAMERA_MATCH_BUDGET_MS = 90 * 60 * 1000

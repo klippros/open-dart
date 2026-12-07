@@ -27,6 +27,8 @@ export const MatchCameraMenuContent = () => {
     confirmPendingLocal,
     applyCameraDraft,
     clearConfirmed,
+    transmitPaused,
+    awakenTransmit,
     draftDirty,
     zoom,
     setZoom,
@@ -175,6 +177,17 @@ export const MatchCameraMenuContent = () => {
         <Text fontSize="sm" color="red.300">
           {previewError}
         </Text>
+      ) : null}
+
+      {transmitPaused && isStreaming ? (
+        <Stack gap={2}>
+          <Text fontSize="sm" color="whiteAlpha.700">
+            Live feed paused after 2 minutes. It resumes on your next turn, or awaken it now.
+          </Text>
+          <Button colorPalette="blue" onClick={awakenTransmit}>
+            Awaken camera
+          </Button>
+        </Stack>
       ) : null}
 
       {draftDirty ? (

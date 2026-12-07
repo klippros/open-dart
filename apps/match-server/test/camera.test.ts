@@ -1,10 +1,10 @@
-import { runInDurableObject } from 'cloudflare:test'
+import { runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test'
 import { env, exports } from 'cloudflare:workers'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { CameraMessageKind } from '../src/match/camera'
-import { MATCH_CAMERA_TOKEN_HEADER } from '../src/match/constants'
+import { CameraEndReason, CameraMessageKind } from '../src/match/camera'
+import { CAMERA_MATCH_BUDGET_MS, MATCH_CAMERA_TOKEN_HEADER } from '../src/match/constants'
 import type { MatchObject } from '../src/match/MatchObject'
-import { MatchCommandName, MatchStatus } from '../src/match/types'
+import { DeadlineKind, MatchCommandName, MatchStatus } from '../src/match/types'
 import {
   createMatchId,
   creatorUserId,
@@ -31,6 +31,41 @@ const settle = async (): Promise<void> => {
   await new Promise<void>((resolve) => {
     setTimeout(resolve, 80)
   })
+}
+
+const waitFor = async (predicate: () => Promise<boolean>, timeoutMs = 2_000): Promise<void> => {
+  const started = Date.now()
+  while (Date.now() - started < timeoutMs) {
+    if (await predicate()) {
+      return
+    }
+    await settle()
+  }
+  throw new Error('Timed out waiting for camera test condition')
+}
+
+const waitForConfirmedCamera = async (
+  stub: DurableObjectStub<MatchObject>,
+  userId: string,
+  cameraId: string,
+): Promise<void> => {
+  await waitFor(async () =>
+    (await cameraTables(stub)).cameras.some(
+      (row) => row.user_id === userId && row.confirmed_camera_id === cameraId,
+    ),
+  )
+}
+
+const waitForViewerWatching = async (
+  stub: DurableObjectStub<MatchObject>,
+  userId: string,
+  watching: boolean,
+): Promise<void> => {
+  await waitFor(async () =>
+    (await cameraTables(stub)).cameras.some(
+      (row) => row.user_id === userId && row.viewer_watching_opponent === (watching ? 1 : 0),
+    ),
+  )
 }
 
 const ofKind = (inbox: Inbox, kind: string): Record<string, unknown>[] =>
@@ -90,12 +125,9 @@ describe('camera signaling', () => {
     await settle()
 
     alice.send(camera(CameraMessageKind.AnnounceConfirmed, { cameraId: 'cam-a' }))
-    await settle()
+    await waitForConfirmedCamera(stub, creatorUserId, 'cam-a')
     bob.send(camera(CameraMessageKind.WatchStart))
-    await settle()
-    expect((await cameraTables(stub)).cameras).toContainEqual(
-      expect.objectContaining({ user_id: otherUserId, viewer_watching_opponent: 1 }),
-    )
+    await waitForViewerWatching(stub, otherUserId, true)
     aliceInbox.messages.length = 0
     bobInbox.messages.length = 0
 
@@ -126,9 +158,9 @@ describe('camera signaling', () => {
     const bobInbox = collect(bob)
 
     alice.send(camera(CameraMessageKind.AnnounceConfirmed, { cameraId: 'cam-a' }))
-    await settle()
+    await waitForConfirmedCamera(stub, creatorUserId, 'cam-a')
     bob.send(camera(CameraMessageKind.WatchStart))
-    await settle()
+    await waitForViewerWatching(stub, otherUserId, true)
     bobInbox.messages.length = 0
 
     bob.send(
@@ -172,19 +204,12 @@ describe('camera signaling', () => {
     const aliceInbox = collect(alice)
 
     alice.send(camera(CameraMessageKind.AnnounceConfirmed, { cameraId: 'cam-a' }))
-    await settle()
+    await waitForConfirmedCamera(stub, creatorUserId, 'cam-a')
     bob.send(camera(CameraMessageKind.WatchStart))
-    await settle()
-    expect((await cameraTables(stub)).cameras).toContainEqual(
-      expect.objectContaining({ user_id: otherUserId, viewer_watching_opponent: 1 }),
-    )
+    await waitForViewerWatching(stub, otherUserId, true)
 
     bob.send(camera(CameraMessageKind.WatchStop))
-    await settle()
-
-    expect((await cameraTables(stub)).cameras).toContainEqual(
-      expect.objectContaining({ user_id: otherUserId, viewer_watching_opponent: 0 }),
-    )
+    await waitForViewerWatching(stub, otherUserId, false)
     expect(ofKind(aliceInbox, CameraMessageKind.WatchStop)).toHaveLength(1)
 
     bob.send(
@@ -230,12 +255,9 @@ describe('camera signaling', () => {
     const aliceInbox = collect(alice)
 
     alice.send(camera(CameraMessageKind.AnnounceConfirmed, { cameraId: 'cam-a' }))
-    await settle()
+    await waitForConfirmedCamera(stub, creatorUserId, 'cam-a')
     bob.send(camera(CameraMessageKind.WatchStart))
-    await settle()
-    expect((await cameraTables(stub)).cameras).toContainEqual(
-      expect.objectContaining({ user_id: otherUserId, viewer_watching_opponent: 1 }),
-    )
+    await waitForViewerWatching(stub, otherUserId, true)
     aliceInbox.messages.length = 0
 
     bob.close(1000, 'bye')
@@ -328,6 +350,114 @@ describe('turn credentials', () => {
       `https://rtc.live.cloudflare.com/v1/turn/keys/${env.TURN_KEY_ID}/credentials/generate-ice-servers`,
     )
     expect(calls[0]?.[1].headers).toMatchObject({ Authorization: `Bearer ${env.TURN_API_TOKEN}` })
+    const mintBody = calls[0]?.[1].body
+    expect(typeof mintBody).toBe('string')
+    expect(JSON.parse(mintBody as string)).toEqual({ ttl: 900 })
+  })
+})
+
+describe('camera stream caps', () => {
+  beforeEach(() => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve(
+          new Response(
+            JSON.stringify({
+              iceServers: [{ urls: ['turn:turn.example:3478'], username: 'u', credential: 'c' }],
+            }),
+            { status: 201 },
+          ),
+        ),
+      ),
+    )
+  })
+
+  it('clears confirmed camera when continuous limit alarm fires', async () => {
+    const { stub } = await startActiveMatch()
+    const alice = await openMatchSocket(stub, creatorUserId)
+    const bob = await openMatchSocket(stub, otherUserId)
+    const aliceInbox = collect(alice)
+    const bobInbox = collect(bob)
+
+    alice.send(camera(CameraMessageKind.AnnounceConfirmed, { cameraId: 'cam-a' }))
+    await settle()
+    aliceInbox.messages.length = 0
+    bobInbox.messages.length = 0
+
+    await runInDurableObject(stub, async (_instance: MatchObject, state) => {
+      const sql = state.storage.sql
+      sql.exec(
+        'UPDATE match_camera SET confirmed_at = ? WHERE user_id = ?',
+        Date.now() - 46 * 60 * 1000,
+        creatorUserId,
+      )
+      sql.exec('UPDATE deadlines SET fire_at = 0 WHERE kind = ?', DeadlineKind.CameraLimit)
+    })
+
+    await runDurableObjectAlarm(stub)
+    await settle()
+
+    expect(ofKind(aliceInbox, CameraMessageKind.CameraEnded)).toContainEqual(
+      expect.objectContaining({
+        reason: CameraEndReason.StreamLimit,
+        userId: creatorUserId,
+      }),
+    )
+    expect(ofKind(bobInbox, CameraMessageKind.CameraEnded)).toContainEqual(
+      expect.objectContaining({
+        reason: CameraEndReason.StreamLimit,
+        userId: creatorUserId,
+      }),
+    )
+    expect((await cameraTables(stub)).cameras).toContainEqual(
+      expect.objectContaining({
+        user_id: creatorUserId,
+        confirmed_camera_id: null,
+        confirmed_at: null,
+      }),
+    )
+  })
+
+  it('rejects announce after match budget is exhausted', async () => {
+    const { stub } = await startActiveMatch()
+    const alice = await openMatchSocket(stub, creatorUserId)
+    const aliceInbox = collect(alice)
+
+    alice.send(camera(CameraMessageKind.AnnounceConfirmed, { cameraId: 'cam-a' }))
+    await settle()
+    alice.send(camera(CameraMessageKind.ClearConfirmed))
+    await settle()
+
+    await runInDurableObject(stub, async (_instance: MatchObject, state) => {
+      state.storage.sql.exec(
+        `
+          UPDATE match_camera
+          SET transmit_ms_total = ?, confirmed_at = NULL, confirmed_camera_id = NULL
+          WHERE user_id = ?
+        `,
+        CAMERA_MATCH_BUDGET_MS,
+        creatorUserId,
+      )
+    })
+
+    aliceInbox.messages.length = 0
+    alice.send(camera(CameraMessageKind.AnnounceConfirmed, { cameraId: 'cam-b' }))
+    await settle()
+
+    expect(
+      aliceInbox.messages.some(
+        (message) =>
+          message.type === 'error' && String(message.message).includes('Camera time limit reached'),
+      ),
+    ).toBe(true)
+    expect((await cameraTables(stub)).cameras).toContainEqual(
+      expect.objectContaining({
+        user_id: creatorUserId,
+        confirmed_camera_id: null,
+        transmit_ms_total: CAMERA_MATCH_BUDGET_MS,
+      }),
+    )
   })
 })
 
