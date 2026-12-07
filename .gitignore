@@ -15,7 +15,6 @@ dist-ssr
 .env.*
 !.env.example
 .dev.vars
-.dev-vars
 .wrangler/
 
 # Supabase CLI local link state
