@@ -1,7 +1,5 @@
-import { CAMERA_MENU_EXTERNAL_VALUE } from './cameraMenuSelection'
-
 export interface CameraDraftConfirmedSource {
-  kind: 'local' | 'linked'
+  kind: 'local'
   id: string
 }
 
@@ -27,12 +25,7 @@ export const isCameraDraftDirty = ({
     return true
   }
 
-  if (confirmedSource.kind === 'local') {
-    return pendingDeviceId !== confirmedSource.id
-  }
-
-  // Linked: External or the linked id both mean "keep linked camera".
-  return pendingDeviceId !== confirmedSource.id && pendingDeviceId !== CAMERA_MENU_EXTERNAL_VALUE
+  return pendingDeviceId !== confirmedSource.id
 }
 
 /** Pending selection to restore when discarding an unapplied menu draft. */
@@ -41,9 +34,6 @@ export const resolvePendingDeviceForConfirmed = (
 ): string | null => {
   if (confirmedSource === null) {
     return null
-  }
-  if (confirmedSource.kind === 'linked') {
-    return CAMERA_MENU_EXTERNAL_VALUE
   }
   return confirmedSource.id
 }

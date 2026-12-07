@@ -4,7 +4,6 @@ import { CameraStreamStatus } from '../lib/camera/cameraPrivacyNotice'
 import { CameraMessageKind, CameraSocketRole } from '../lib/camera/cameraProtocol'
 import type { IncomingCameraMessage, OutgoingCameraMessage } from '../lib/camera/cameraProtocol'
 import { isCameraDraftDirty, resolvePendingDeviceForConfirmed } from '../lib/camera/cameraDraft'
-import { CAMERA_MENU_EXTERNAL_VALUE } from '../lib/camera/cameraMenuSelection'
 import { CAMERA_ZOOM_MIN } from '../lib/camera/cropSquare'
 import { resolveShouldSendOutboundVideo } from '../lib/camera/resolveOutboundVideo'
 import {
@@ -34,11 +33,7 @@ import {
   logCameraWebRtc,
   summarizeIceServers,
 } from '../lib/camera/webrtcDebug'
-import {
-  buildCameraPairingAbsoluteUrl,
-  createCameraPairing,
-  fetchTurnCredentials,
-} from '../lib/matchServer/api'
+import { fetchTurnCredentials } from '../lib/matchServer/api'
 import { MatchCameraContext, MatchCameraSourceKind } from './matchCameraContext'
 import type { MatchCameraConfirmedSource, MatchCameraSessionBinding } from './matchCameraContext'
 
@@ -52,7 +47,6 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
   const [binding, setBinding] = useState<MatchCameraSessionBinding | null>(null)
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const [localDevices, setLocalDevices] = useState<CameraDeviceOption[]>([])
-  const [linkedCameras, setLinkedCameras] = useState<MatchCameraConfirmedSource[]>([])
   const [pendingDeviceId, setPendingDeviceId] = useState<string | null>(null)
   const [confirmedSource, setConfirmedSource] = useState<MatchCameraConfirmedSource | null>(null)
   /** Zoom currently sent to the opponent (only changes on Apply / Start). */
@@ -69,11 +63,9 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
   const [watchingOpponent, setWatchingOpponent] = useState(false)
   const [opponentWantsToWatch, setOpponentWantsToWatch] = useState(false)
   const [opponentRemoteStream, setOpponentRemoteStream] = useState<MediaStream | null>(null)
-  const [pairingUrl, setPairingUrl] = useState<string | null>(null)
   const [streamStatus, setStreamStatus] = useState(CameraStreamStatus.NotStreaming)
 
   const opponentPcRef = useRef<RTCPeerConnection | null>(null)
-  const samePlayerPcRef = useRef<RTCPeerConnection | null>(null)
   const iceServersRef = useRef<RTCIceServer[]>([])
   const opponentRelayOnlyRef = useRef(true)
   const watchingRef = useRef(false)
@@ -82,7 +74,6 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
   const bindingRef = useRef(binding)
   const opponentWantsToWatchRef = useRef(false)
   const croppedTrackRef = useRef<MediaStreamTrack | null>(null)
-  const [linkedPreviewStream, setLinkedPreviewStream] = useState<MediaStream | null>(null)
   bindingRef.current = binding
   confirmedRef.current = confirmedSource
   watchingRef.current = watchingOpponent
@@ -97,19 +88,11 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
     liveZoom,
   })
 
-  const selectingDraftLinked =
-    pendingDeviceId !== null && linkedCameras.some((camera) => camera.id === pendingDeviceId)
-  const selectingDraftExternal = pendingDeviceId === CAMERA_MENU_EXTERNAL_VALUE
-  const selectingDraftLocal =
-    pendingDeviceId !== null && !selectingDraftExternal && !selectingDraftLinked
-  const draftMatchesLiveLocal =
-    confirmedSource?.kind === MatchCameraSourceKind.Local && pendingDeviceId === confirmedSource.id
+  const selectingDraftLocal = pendingDeviceId !== null
+  const draftMatchesLiveLocal = confirmedSource !== null && pendingDeviceId === confirmedSource.id
 
   // Live outbound crop — never driven by menu drafts.
-  const liveCropActive =
-    liveStream !== null &&
-    confirmedSource?.kind === MatchCameraSourceKind.Local &&
-    opponentWantsToWatch
+  const liveCropActive = liveStream !== null && confirmedSource !== null && opponentWantsToWatch
   const { croppedTrack } = useCroppedCameraTrack({
     sourceStream: liveStream,
     zoom: liveZoom,
@@ -189,17 +172,6 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
     setOpponentRemoteStream(null)
   }, [resetOpponentIceBuffer])
 
-  const closeSamePlayerPeer = useCallback(() => {
-    const connection = samePlayerPcRef.current
-    samePlayerPcRef.current = null
-    if (connection !== null) {
-      connection.onicecandidate = null
-      connection.ontrack = null
-      connection.close()
-    }
-    setLinkedPreviewStream(null)
-  }, [])
-
   const liveStreamRef = useRef<MediaStream | null>(null)
   liveStreamRef.current = liveStream
   const draftPreviewStreamRef = useRef<MediaStream | null>(null)
@@ -265,7 +237,6 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
       setPendingDeviceId(null)
       setPrivacyNoticeAccepted(false)
       setPreviewError(null)
-      setPairingUrl(null)
     },
     [sendCamera, stopLocalCapture],
   )
@@ -318,69 +289,15 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
         opponentWantsToWatchRef.current = false
         setOpponentWantsToWatch(false)
         setOpponentCameraAvailable(false)
-        setPairingUrl(null)
-        setLinkedCameras([])
         closeOpponentPeer()
-        closeSamePlayerPeer()
         clearConfirmedInternal(false)
       }
     },
-    [clearConfirmedInternal, closeOpponentPeer, closeSamePlayerPeer, setMenuOpen],
+    [clearConfirmedInternal, closeOpponentPeer, setMenuOpen],
   )
 
-  const startSamePlayerPreview = useCallback(async () => {
-    const session = bindingRef.current
-    if (session === null || confirmedRef.current?.kind !== MatchCameraSourceKind.Linked) {
-      return
-    }
-
-    closeSamePlayerPeer()
-    const connection = createPeerConnection(PeerPathKind.SamePlayerDirect, [])
-    samePlayerPcRef.current = connection
-    connection.onicecandidate = (event) => {
-      if (event.candidate === null) {
-        return
-      }
-      sendCamera({
-        kind: CameraMessageKind.WebrtcIce,
-        targetUserId: session.currentUserId,
-        targetRole: CameraSocketRole.Camera,
-        candidate: event.candidate.toJSON(),
-      })
-    }
-    connection.ontrack = (event) => {
-      const [stream] = event.streams
-      setLinkedPreviewStream(stream ?? new MediaStream([event.track]))
-    }
-    connection.addTransceiver('video', { direction: 'recvonly' })
-    const offer = await connection.createOffer()
-    await connection.setLocalDescription(offer)
-    sendCamera({
-      kind: CameraMessageKind.WebrtcOffer,
-      targetUserId: session.currentUserId,
-      targetRole: CameraSocketRole.Camera,
-      sdp: offer.sdp ?? '',
-    })
-  }, [closeSamePlayerPeer, sendCamera])
-
-  useEffect(() => {
-    if (isMenuOpen && confirmedSource?.kind === MatchCameraSourceKind.Linked && binding !== null) {
-      void startSamePlayerPreview()
-      return () => {
-        closeSamePlayerPeer()
-      }
-    }
-
-    closeSamePlayerPeer()
-    return undefined
-  }, [binding, closeSamePlayerPeer, confirmedSource, isMenuOpen, startSamePlayerPreview])
-
   const confirmPendingLocal = useCallback(async () => {
-    if (
-      pendingDeviceId === null ||
-      pendingDeviceId === CAMERA_MENU_EXTERNAL_VALUE ||
-      linkedCameras.some((camera) => camera.id === pendingDeviceId)
-    ) {
+    if (pendingDeviceId === null) {
       return
     }
 
@@ -463,7 +380,6 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
   }, [
     clearConfirmedInternal,
     draftZoom,
-    linkedCameras,
     openExactDevice,
     pendingDeviceId,
     refreshDevices,
@@ -475,53 +391,14 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
       return
     }
 
-    if (
-      confirmedSource?.kind === MatchCameraSourceKind.Local &&
-      pendingDeviceId === confirmedSource.id
-    ) {
+    if (confirmedSource !== null && pendingDeviceId === confirmedSource.id) {
       setLiveZoom(draftZoom)
       stopDraftPreview()
       return
     }
 
-    const linked = linkedCameras.find((camera) => camera.id === pendingDeviceId)
-    if (linked !== undefined || pendingDeviceId === CAMERA_MENU_EXTERNAL_VALUE) {
-      if (confirmedSource?.kind === MatchCameraSourceKind.Linked) {
-        setPendingDeviceId(
-          resolvePendingDeviceForConfirmed({
-            kind: confirmedSource.kind,
-            id: confirmedSource.id,
-          }),
-        )
-        setDraftZoom(liveZoom)
-        stopDraftPreview()
-        return
-      }
-      if (linked !== undefined) {
-        stopLiveCapture()
-        setConfirmedSource(linked)
-        confirmedRef.current = linked
-        setLiveZoom(CAMERA_ZOOM_MIN)
-        setDraftZoom(CAMERA_ZOOM_MIN)
-        setPrivacyNoticeAccepted(true)
-        sendCamera({ kind: CameraMessageKind.AnnounceConfirmed, cameraId: linked.id })
-        stopDraftPreview()
-      }
-      return
-    }
-
     await confirmPendingLocal()
-  }, [
-    confirmPendingLocal,
-    confirmedSource,
-    draftZoom,
-    linkedCameras,
-    liveZoom,
-    pendingDeviceId,
-    sendCamera,
-    stopDraftPreview,
-    stopLiveCapture,
-  ])
+  }, [confirmPendingLocal, confirmedSource, draftZoom, pendingDeviceId, stopDraftPreview])
 
   const clearConfirmed = useCallback(() => {
     clearConfirmedInternal(true)
@@ -750,60 +627,13 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
     [closeOpponentPeer, sendCamera, startWatchingAsViewer],
   )
 
-  const startLinkedCameraPairing = useCallback(async () => {
-    const matchId = bindingRef.current?.matchId
-    if (matchId === undefined) {
-      return null
-    }
-
-    try {
-      const pairing = await createCameraPairing(matchId)
-      const url = buildCameraPairingAbsoluteUrl(matchId, pairing.token)
-      setPairingUrl(url)
-      return { url, token: pairing.token }
-    } catch (error) {
-      setPreviewError(error instanceof Error ? error.message : 'Unable to create pairing link')
-      return null
-    }
-  }, [])
-
-  const revokeLinkedCamera = useCallback(
-    (cameraId: string) => {
-      setLinkedCameras((current) => current.filter((camera) => camera.id !== cameraId))
-      if (
-        confirmedSource?.kind === MatchCameraSourceKind.Linked &&
-        confirmedSource.id === cameraId
-      ) {
-        clearConfirmed()
-      }
-    },
-    [clearConfirmed, confirmedSource],
-  )
-
-  useEffect(() => {
-    if (pendingDeviceId !== CAMERA_MENU_EXTERNAL_VALUE && pairingUrl !== null) {
-      setPairingUrl(null)
-    }
-  }, [pairingUrl, pendingDeviceId])
-
   // Open a menu-only draft preview when the pending local device differs from live.
   useEffect(() => {
     if (!isMenuOpen || pendingDeviceId === null) {
       return undefined
     }
 
-    if (
-      pendingDeviceId === CAMERA_MENU_EXTERNAL_VALUE ||
-      linkedCameras.some((camera) => camera.id === pendingDeviceId)
-    ) {
-      stopDraftPreview()
-      return undefined
-    }
-
-    if (
-      confirmedSource?.kind === MatchCameraSourceKind.Local &&
-      confirmedSource.id === pendingDeviceId
-    ) {
+    if (confirmedSource !== null && confirmedSource.id === pendingDeviceId) {
       stopDraftPreview()
       return undefined
     }
@@ -843,7 +673,6 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
     }
   }, [
     confirmedSource,
-    linkedCameras,
     isMenuOpen,
     openExactDevice,
     pendingDeviceId,
@@ -855,34 +684,22 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     const connection = opponentPcRef.current
     const hasConfirmed = confirmedSource !== null
-    const localConfirmed = confirmedSource?.kind === MatchCameraSourceKind.Local
     const shouldSend = resolveShouldSendOutboundVideo({
-      hasConfirmedCamera: localConfirmed,
+      hasConfirmedCamera: hasConfirmed,
       opponentWatching: opponentWantsToWatch,
       isLocalTurn: binding?.isLocalTurn ?? false,
       hasCroppedTrack: croppedTrack !== null,
     })
-    // Linked publishers pause on the phone; the match tab mirrors live/paused from turn+watch.
-    const linkedLive =
-      confirmedSource?.kind === MatchCameraSourceKind.Linked &&
-      opponentWantsToWatch &&
-      (binding?.isLocalTurn ?? false)
 
     if (hasConfirmed && opponentWantsToWatch) {
       setStreamStatus(
-        localConfirmed
-          ? shouldSend
-            ? CameraStreamStatus.StreamingLive
-            : CameraStreamStatus.ConnectedPaused
-          : linkedLive
-            ? CameraStreamStatus.StreamingLive
-            : CameraStreamStatus.ConnectedPaused,
+        shouldSend ? CameraStreamStatus.StreamingLive : CameraStreamStatus.ConnectedPaused,
       )
     } else if (hasConfirmed) {
       setStreamStatus(CameraStreamStatus.NotStreaming)
     }
 
-    if (connection === null || !localConfirmed) {
+    if (connection === null || !hasConfirmed) {
       return
     }
 
@@ -942,14 +759,6 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
           }
           break
         case CameraMessageKind.WebrtcOffer: {
-          // Linked phone cameras answer on the camera-ws socket. The match tab
-          // must not also answer or the viewer gets two answers / none usable.
-          if (confirmedRef.current?.kind === MatchCameraSourceKind.Linked) {
-            logCameraWebRtc('offer-ignored-on-match-tab', {
-              reason: 'confirmed_source_is_linked_camera',
-            })
-            break
-          }
           const iceServers = await ensureIceServers()
           const relax = shouldRelaxOpponentIce(iceServers)
           opponentRelayOnlyRef.current = !relax
@@ -971,7 +780,7 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
           }
           await connection.setRemoteDescription({ type: 'offer', sdp: incoming.sdp })
           await flushOpponentIce(connection)
-          if (confirmedRef.current?.kind === MatchCameraSourceKind.Local) {
+          if (confirmedRef.current !== null) {
             const shouldSend = resolveShouldSendOutboundVideo({
               hasConfirmedCamera: true,
               opponentWatching: opponentWantsToWatchRef.current,
@@ -1001,53 +810,37 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
           break
         }
         case CameraMessageKind.WebrtcAnswer: {
-          const connection =
-            incoming.fromRole === CameraSocketRole.Camera
-              ? (samePlayerPcRef.current ?? opponentPcRef.current)
-              : opponentPcRef.current
+          if (incoming.fromRole === CameraSocketRole.Camera) {
+            break
+          }
+          const connection = opponentPcRef.current
           logCameraWebRtc('answer-in', {
             fromRole: incoming.fromRole,
             hasPc: connection !== null,
           })
           if (connection !== null) {
             await connection.setRemoteDescription({ type: 'answer', sdp: incoming.sdp })
-            if (connection === opponentPcRef.current) {
-              await flushOpponentIce(connection)
-              publishPeerStatus(connection, 'answer-applied')
-              adoptOpponentRemoteStream(connection, 'answer-applied')
-            }
+            await flushOpponentIce(connection)
+            publishPeerStatus(connection, 'answer-applied')
+            adoptOpponentRemoteStream(connection, 'answer-applied')
           }
           break
         }
         case CameraMessageKind.WebrtcIce: {
+          if (incoming.fromRole === CameraSocketRole.Camera) {
+            break
+          }
           const candidate =
             typeof incoming.candidate === 'string'
               ? { candidate: incoming.candidate }
               : incoming.candidate
-          const connection =
-            incoming.fromRole === CameraSocketRole.Camera
-              ? (samePlayerPcRef.current ?? opponentPcRef.current)
-              : opponentPcRef.current
+          const connection = opponentPcRef.current
           // Buffer opponent ICE even before the peer connection exists (offer may
           // still be awaiting TURN credentials).
-          if (
-            incoming.fromRole !== CameraSocketRole.Camera &&
-            (connection === null || connection === opponentPcRef.current)
-          ) {
-            if (connection === null) {
-              pendingOpponentIceRef.current.push(candidate)
-            } else {
-              await queueOpponentIce(connection, candidate)
-            }
-            break
-          }
           if (connection === null) {
-            break
-          }
-          try {
-            await connection.addIceCandidate(candidate)
-          } catch {
-            // Ignore late candidates after close.
+            pendingOpponentIceRef.current.push(candidate)
+          } else {
+            await queueOpponentIce(connection, candidate)
           }
           break
         }
@@ -1071,34 +864,8 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
           }
           break
         case CameraMessageKind.PairingCreated:
-          if (bindingRef.current?.matchId !== undefined) {
-            setPairingUrl(buildCameraPairingAbsoluteUrl(bindingRef.current.matchId, incoming.token))
-          }
+        case CameraMessageKind.CameraLinked:
           break
-        case CameraMessageKind.CameraLinked: {
-          const linked: MatchCameraConfirmedSource = {
-            kind: MatchCameraSourceKind.Linked,
-            id: incoming.cameraId,
-            label: 'Linked camera',
-          }
-          setLinkedCameras((current) => {
-            if (current.some((entry) => entry.id === incoming.cameraId)) {
-              return current
-            }
-            return [...current, linked]
-          })
-          setConfirmedSource(linked)
-          confirmedRef.current = linked
-          setPendingDeviceId(incoming.cameraId)
-          setPrivacyNoticeAccepted(true)
-          stopLocalCapture()
-          sendCamera({
-            kind: CameraMessageKind.AnnounceConfirmed,
-            cameraId: incoming.cameraId,
-          })
-          setPairingUrl(null)
-          break
-        }
         case CameraMessageKind.TurnCredentials:
           if (incoming.iceServers.length > 0) {
             iceServersRef.current = incoming.iceServers
@@ -1139,14 +906,13 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
     publishPeerStatus,
     queueOpponentIce,
     sendCamera,
-    stopLocalCapture,
     wireOpponentConnection,
   ])
 
   // Stop everything when the tab that owns the local camera goes away.
   useEffect(() => {
     const onPageHide = (): void => {
-      if (confirmedRef.current?.kind === MatchCameraSourceKind.Local) {
+      if (confirmedRef.current !== null) {
         sendCamera({ kind: CameraMessageKind.ClearConfirmed })
         stopStreamTracks(liveStreamRef.current)
         stopStreamTracks(draftPreviewStreamRef.current)
@@ -1166,7 +932,6 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
       menuOpen: isMenuOpen,
       setMenuOpen,
       localDevices,
-      linkedCameras,
       pendingDeviceId,
       setPendingDeviceId,
       confirmedSource,
@@ -1180,7 +945,6 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
       isTransmitting,
       canvasRef,
       previewStream,
-      linkedPreviewStream,
       croppedTrack,
       previewError,
       privacyNoticeAccepted,
@@ -1190,10 +954,6 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
       watchingOpponent,
       setWatchingOpponent: setWatchingOpponentPreference,
       opponentRemoteStream,
-      addLinkedCameraAvailable: available,
-      startLinkedCameraPairing,
-      pairingUrl,
-      revokeLinkedCamera,
       bindMatchSession,
     }),
     [
@@ -1201,7 +961,6 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
       isMenuOpen,
       setMenuOpen,
       localDevices,
-      linkedCameras,
       pendingDeviceId,
       confirmedSource,
       confirmPendingLocal,
@@ -1213,7 +972,6 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
       isTransmitting,
       canvasRef,
       previewStream,
-      linkedPreviewStream,
       croppedTrack,
       previewError,
       privacyNoticeAccepted,
@@ -1222,9 +980,6 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
       watchingOpponent,
       setWatchingOpponentPreference,
       opponentRemoteStream,
-      startLinkedCameraPairing,
-      pairingUrl,
-      revokeLinkedCamera,
       bindMatchSession,
     ],
   )

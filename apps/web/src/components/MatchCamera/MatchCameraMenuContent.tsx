@@ -1,13 +1,11 @@
 import { Box, Button, Link, Slider, Stack, Text } from '@chakra-ui/react'
 import { useEffect } from 'react'
 import { Link as RouterLink } from 'react-router-dom'
-import { CAMERA_MENU_EXTERNAL_VALUE } from '../../lib/camera/cameraMenuSelection'
 import { CAMERA_PRIVACY_NOTICE } from '../../lib/camera/cameraPrivacyNotice'
 import { CAMERA_ZOOM_MAX, CAMERA_ZOOM_MIN } from '../../lib/camera/cropSquare'
 import { CameraDeviceStatus } from '../../lib/camera/selectExactDevice'
 import { MatchCameraSourceKind, useMatchCamera } from '../../hooks/matchCameraContext'
 import { MatchCameraPreview } from './MatchCameraPreview'
-import { MatchCameraQrPreview } from './MatchCameraQrPreview'
 
 const selectStyles = {
   width: '100%',
@@ -23,7 +21,6 @@ const selectStyles = {
 export const MatchCameraMenuContent = () => {
   const {
     localDevices,
-    linkedCameras,
     pendingDeviceId,
     setPendingDeviceId,
     confirmedSource,
@@ -35,18 +32,12 @@ export const MatchCameraMenuContent = () => {
     setZoom,
     canvasRef,
     previewStream,
-    linkedPreviewStream,
     previewError,
     setPrivacyNoticeAccepted,
     refreshDevices,
-    startLinkedCameraPairing,
-    pairingUrl,
   } = useMatchCamera()
 
-  const selectingExternal = pendingDeviceId === CAMERA_MENU_EXTERNAL_VALUE
-  const selectingLinked =
-    pendingDeviceId !== null && linkedCameras.some((camera) => camera.id === pendingDeviceId)
-  const selectingLocal = pendingDeviceId !== null && !selectingExternal && !selectingLinked
+  const selectingLocal = pendingDeviceId !== null
 
   const showZoom =
     selectingLocal &&
@@ -54,14 +45,10 @@ export const MatchCameraMenuContent = () => {
       (confirmedSource?.kind === MatchCameraSourceKind.Local &&
         confirmedSource.id === pendingDeviceId))
 
-  const showQr = selectingExternal && !(confirmedSource?.kind === MatchCameraSourceKind.Linked)
-
   const pendingIsConfirmed =
     confirmedSource !== null &&
-    ((confirmedSource.kind === MatchCameraSourceKind.Local &&
-      confirmedSource.id === pendingDeviceId) ||
-      (confirmedSource.kind === MatchCameraSourceKind.Linked &&
-        (selectingExternal || confirmedSource.id === pendingDeviceId)))
+    confirmedSource.kind === MatchCameraSourceKind.Local &&
+    confirmedSource.id === pendingDeviceId
 
   const pendingLocalAvailable = localDevices.some(
     (device) =>
@@ -71,23 +58,11 @@ export const MatchCameraMenuContent = () => {
   const canStartLocal = selectingLocal && !pendingIsConfirmed && pendingLocalAvailable
 
   const canApplyDraft =
-    draftDirty &&
-    (pendingIsConfirmed ||
-      (selectingLocal && pendingLocalAvailable) ||
-      selectingLinked ||
-      (selectingExternal && confirmedSource?.kind === MatchCameraSourceKind.Linked))
+    draftDirty && (pendingIsConfirmed || (selectingLocal && pendingLocalAvailable))
 
   useEffect(() => {
     void refreshDevices({ requestPermission: true })
   }, [refreshDevices])
-
-  useEffect(() => {
-    if (!selectingExternal || pairingUrl !== null) {
-      return
-    }
-
-    void startLinkedCameraPairing()
-  }, [pairingUrl, selectingExternal, startLinkedCameraPairing])
 
   const onSelectionChange = (value: string) => {
     if (value === '') {
@@ -113,29 +88,12 @@ export const MatchCameraMenuContent = () => {
   }
 
   const isStreaming = confirmedSource !== null
-
-  const selectValue =
-    pendingDeviceId ??
-    (confirmedSource?.kind === MatchCameraSourceKind.Linked
-      ? CAMERA_MENU_EXTERNAL_VALUE
-      : (confirmedSource?.id ?? ''))
+  const selectValue = pendingDeviceId ?? confirmedSource?.id ?? ''
 
   return (
     <Stack gap={3}>
       <Box position="relative">
-        {showQr ? (
-          <MatchCameraQrPreview url={pairingUrl} />
-        ) : (
-          <MatchCameraPreview
-            canvasRef={canvasRef}
-            stream={previewStream}
-            remoteStream={
-              confirmedSource?.kind === MatchCameraSourceKind.Linked || selectingLinked
-                ? linkedPreviewStream
-                : null
-            }
-          />
-        )}
+        <MatchCameraPreview canvasRef={canvasRef} stream={previewStream} />
 
         {showZoom ? (
           <Box
@@ -196,14 +154,6 @@ export const MatchCameraMenuContent = () => {
               {device.status === CameraDeviceStatus.Unavailable ? ' — unavailable' : ''}
             </option>
           ))}
-        {linkedCameras.map((camera) => (
-          <option key={camera.id} value={camera.id} style={{ color: '#111' }}>
-            {camera.label}
-          </option>
-        ))}
-        <option value={CAMERA_MENU_EXTERNAL_VALUE} style={{ color: '#111' }}>
-          External camera
-        </option>
       </select>
 
       <Text fontSize="xs" color="whiteAlpha.600" lineHeight="1.45">

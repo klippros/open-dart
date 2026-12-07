@@ -6,12 +6,11 @@ import type { CameraDeviceOption } from '../lib/camera/selectExactDevice'
 
 export enum MatchCameraSourceKind {
   Local = 'local',
-  Linked = 'linked',
 }
 
 export interface MatchCameraConfirmedSource {
   kind: MatchCameraSourceKind
-  /** Local deviceId, or a remote camera publisher id. */
+  /** Local deviceId. */
   id: string
   label: string
 }
@@ -22,7 +21,6 @@ export interface MatchCameraContextValue {
   menuOpen: boolean
   setMenuOpen: (open: boolean) => void
   localDevices: CameraDeviceOption[]
-  linkedCameras: MatchCameraConfirmedSource[]
   pendingDeviceId: string | null
   setPendingDeviceId: (deviceId: string | null) => void
   confirmedSource: MatchCameraConfirmedSource | null
@@ -40,8 +38,6 @@ export interface MatchCameraContextValue {
   isTransmitting: boolean
   canvasRef: RefObject<HTMLCanvasElement | null>
   previewStream: MediaStream | null
-  /** Remote preview from a linked camera via the same-player direct path. */
-  linkedPreviewStream: MediaStream | null
   croppedTrack: MediaStreamTrack | null
   previewError: string | null
   privacyNoticeAccepted: boolean
@@ -54,11 +50,6 @@ export interface MatchCameraContextValue {
   watchingOpponent: boolean
   setWatchingOpponent: (watching: boolean) => void
   opponentRemoteStream: MediaStream | null
-  /** Start pairing another camera (phase 3). */
-  addLinkedCameraAvailable: boolean
-  startLinkedCameraPairing: () => Promise<{ url: string; token: string } | null>
-  pairingUrl: string | null
-  revokeLinkedCamera: (cameraId: string) => void
   /** Called by the online match board to bind match camera session state. */
   bindMatchSession: (session: MatchCameraSessionBinding | null) => void
 }

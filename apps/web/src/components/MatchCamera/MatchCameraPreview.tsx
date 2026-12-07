@@ -6,14 +6,11 @@ export interface MatchCameraPreviewProps {
   /** Unused for display; crop canvas is internal. Kept for call-site compatibility. */
   canvasRef?: RefObject<HTMLCanvasElement | null>
   stream: MediaStream | null
-  /** When set, shows a linked remote feed instead of the local crop preview. */
-  remoteStream?: MediaStream | null
 }
 
 /** Local 1:1 crop preview — only shown inside camera settings. */
-export const MatchCameraPreview = ({ stream, remoteStream = null }: MatchCameraPreviewProps) => {
+export const MatchCameraPreview = ({ stream }: MatchCameraPreviewProps) => {
   const videoRef = useRef<HTMLVideoElement | null>(null)
-  const displayStream = remoteStream ?? stream
 
   useEffect(() => {
     const video = videoRef.current
@@ -21,8 +18,8 @@ export const MatchCameraPreview = ({ stream, remoteStream = null }: MatchCameraP
       return undefined
     }
 
-    video.srcObject = displayStream
-    if (displayStream !== null) {
+    video.srcObject = stream
+    if (stream !== null) {
       void (async () => {
         try {
           await video.play()
@@ -35,7 +32,7 @@ export const MatchCameraPreview = ({ stream, remoteStream = null }: MatchCameraP
     return () => {
       video.srcObject = null
     }
-  }, [displayStream])
+  }, [stream])
 
   return (
     <Box
@@ -56,11 +53,11 @@ export const MatchCameraPreview = ({ stream, remoteStream = null }: MatchCameraP
         style={{
           width: '100%',
           height: '100%',
-          display: displayStream !== null ? 'block' : 'none',
+          display: stream !== null ? 'block' : 'none',
           objectFit: 'contain',
         }}
       />
-      {displayStream === null ? (
+      {stream === null ? (
         <Box
           position="absolute"
           inset={0}
