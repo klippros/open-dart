@@ -37,6 +37,7 @@ export const JdcChallengeProfileSection = ({
         <ProfileStatCardGrid
           cards={buildJdcChallengeSegmentCards(stats)}
           empty={empty}
+          columns={3}
           onStatSelect={onStatSelect}
           onOpenBest={onOpenBest}
         />
