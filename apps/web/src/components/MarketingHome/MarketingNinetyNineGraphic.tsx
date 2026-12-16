@@ -187,7 +187,16 @@ export const MarketingNinetyNineGraphic = () => {
           borderRadius="14px"
           position="relative"
         >
-          <Box w={`${PICKER_WIDTH}px`} minW={`${PICKER_WIDTH}px`} maxW={`${PICKER_WIDTH}px`}>
+          {/*
+            In-game picker is height-fluid (h="100%"); this decorative instance has no
+            flex parent, so reserve the pre-scale footprint the hero transform expects.
+          */}
+          <Box
+            w={`${PICKER_WIDTH}px`}
+            minW={`${PICKER_WIDTH}px`}
+            maxW={`${PICKER_WIDTH}px`}
+            h={`${DEMO_HEIGHT}px`}
+          >
             <NinetyNineDartsDartPicker
               target={DEMO_TARGET}
               pendingDarts={pendingDarts}
