@@ -46,7 +46,7 @@ export const ShareResultActions = ({
   fileName,
 }: ShareResultActionsProps) => {
   const preparedRef = useRef<Promise<Blob> | null>(null)
-  // Firefox Android can share text/URLs but not files, so Share would only download.
+  // Hide Share when it cannot open a file share sheet (or desktop clipboard copy).
   const showShare = supportsDistinctShareAction()
 
   const getImageBlob = (): Promise<Blob> => startCapture(shareRootRef, preparedRef)
