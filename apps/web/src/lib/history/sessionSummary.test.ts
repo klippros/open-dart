@@ -368,7 +368,7 @@ describe('sessionSummary', () => {
           visits: [],
         }),
       ),
-    ).toBe('0')
+    ).toBeNull()
 
     expect(
       getMatchResultLabel(
