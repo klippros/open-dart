@@ -7,9 +7,9 @@ import {
 } from '@open-dart/game/game/matchLegs'
 import type { OpponentSetup } from '@open-dart/game/game/opponentSetup'
 import { resolveHumanPlayerName } from '@open-dart/game/game/playerFactory'
-import { useAuth } from '../hooks/authContext'
+import { useAuth } from '../../hooks/authContext'
 import { DEFAULT_LEGS_TO_WIN, LEGS_TO_WIN_MAX, LEGS_TO_WIN_MIN } from '@open-dart/game/types/match'
-import { SetupOptionCard } from '../components/SetupPageLayout/SetupOptionCard'
+import { SetupOptionCard } from '../SetupPageLayout/SetupOptionCard'
 
 const rangeInputStyle = {
   width: '100%',

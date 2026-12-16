@@ -33,7 +33,7 @@ export const buildClaimTheBoardSetupPath = (config?: ClaimTheBoardConfig): strin
     aim: AIM_MODE_PARAMS[aimMode],
   })
 
-  return `/game/claim-the-board/setup?${params.toString()}`
+  return `/play?setup=claim-the-board&${params.toString()}`
 }
 
 export const buildClaimTheBoardGamePath = (

@@ -1,11 +1,9 @@
-import { GameModeId } from '@open-dart/game/types/gameMode'
-import { buildX01PresetPath, X01PresetId } from '@open-dart/game/x01/x01Presets'
-import { buildPracticeGamePath } from '../../lib/game/gameRoute'
+import { X01PresetId } from '@open-dart/game/x01/x01Presets'
+import { buildPlaySetupPath, buildX01PlaySetupPath, GameSetupId } from '../../lib/routing/playSetup'
 
 export interface PlayPageModeLink {
   id: string
   label: string
-  description: string
   to: string
   onlineCapable?: boolean
 }
@@ -14,43 +12,37 @@ export const MATCH_MODES: readonly PlayPageModeLink[] = [
   {
     id: X01PresetId.FiveOhOne,
     label: '501',
-    description: 'Classic double-out',
-    to: buildX01PresetPath(X01PresetId.FiveOhOne),
+    to: buildX01PlaySetupPath({ preset: X01PresetId.FiveOhOne }),
     onlineCapable: true,
   },
   {
     id: X01PresetId.OneSeventy,
     label: '170',
-    description: 'Double-out from 170',
-    to: buildX01PresetPath(X01PresetId.OneSeventy),
+    to: buildX01PlaySetupPath({ preset: X01PresetId.OneSeventy }),
     onlineCapable: true,
   },
   {
     id: 'claim-the-board',
     label: 'Claim the Board',
-    description: 'Shared targets · highest score wins · finish hits break ties',
-    to: '/game/claim-the-board/setup',
+    to: buildPlaySetupPath(GameSetupId.ClaimTheBoard),
     onlineCapable: true,
   },
   {
     id: 'hunter',
     label: 'Hunter',
-    description: 'Chase around the board · land on or pass to win',
-    to: '/game/hunter/setup',
+    to: buildPlaySetupPath(GameSetupId.Hunter),
     onlineCapable: true,
   },
   {
     id: 'bull-run',
     label: 'Bull Run',
-    description: 'Race to the bull target · outer 1, bullseye 2',
-    to: '/game/bull-run/setup',
+    to: buildPlaySetupPath(GameSetupId.BullRun),
     onlineCapable: true,
   },
   {
     id: 'custom-x01',
     label: 'Custom x01',
-    description: 'Choose start score and rules',
-    to: '/game/setup',
+    to: buildPlaySetupPath(GameSetupId.CustomX01),
   },
 ]
 
@@ -58,43 +50,36 @@ export const PRACTICE_MODES: readonly PlayPageModeLink[] = [
   {
     id: 'bob',
     label: "Bob's 27",
-    description: 'Doubles practice',
-    to: buildPracticeGamePath(GameModeId.Bob27),
+    to: buildPlaySetupPath(GameSetupId.Bob27),
   },
   {
     id: '121',
     label: '121',
-    description: 'Lives ladder from 121',
-    to: buildPracticeGamePath(GameModeId.OneTwentyOne),
+    to: buildPlaySetupPath(GameSetupId.OneTwentyOne),
   },
   {
     id: 'around-the-clock',
     label: 'Around the Clock',
-    description: 'Hit 1 to 20; finish on 25/bull or bull',
-    to: '/game/around-the-clock/setup',
+    to: buildPlaySetupPath(GameSetupId.AroundTheClock),
   },
   {
     id: '10-up-1-down',
     label: '10 Up 1 Down',
-    description: 'Checkout up or down',
-    to: buildPracticeGamePath(GameModeId.TenUpOneDown),
+    to: buildPlaySetupPath(GameSetupId.TenUpOneDown),
   },
   {
     id: '99-darts',
     label: '99 Darts',
-    description: '99 darts at a chosen target',
-    to: '/game/99-darts/setup',
+    to: buildPlaySetupPath(GameSetupId.NinetyNineDarts),
   },
   {
     id: 'big-numbers',
     label: 'Big Numbers',
-    description: 'Hit large singles 1–20; advance or go back',
-    to: '/game/big-numbers/setup',
+    to: buildPlaySetupPath(GameSetupId.BigNumbers),
   },
   {
     id: 'jdc-challenge',
     label: 'JDC Challenge',
-    description: 'Shanghai 10–15 · doubles · Shanghai 15–20',
-    to: buildPracticeGamePath(GameModeId.JdcChallenge),
+    to: buildPlaySetupPath(GameSetupId.JdcChallenge),
   },
 ]

@@ -17,6 +17,7 @@ import {
   lookupOnlineMatchInvite,
   MatchServerApiError,
 } from '../lib/matchServer/api'
+import { requestMobileGameFullscreen } from '../lib/fullscreen/requestMobileGameFullscreen'
 import { isOnlineMatchesEnabled } from '../lib/matchServer/config'
 import type { OnlineMatchInvite } from '../lib/matchServer/types'
 import { GameModeId } from '@open-dart/game/types/gameMode'
@@ -226,6 +227,7 @@ export const OnlineMatchJoinPage = () => {
       return
     }
 
+    requestMobileGameFullscreen()
     setJoining(true)
     setError(null)
 

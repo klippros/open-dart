@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { usePendingOnlineMatchInvites } from '../../hooks/usePendingOnlineMatchInvites'
 import { useUnexpectedError } from '../../hooks/useUnexpectedError'
 import { getExpectedErrorMessage } from '../../lib/errors/expectedErrorMessage'
+import { requestMobileGameFullscreen } from '../../lib/fullscreen/requestMobileGameFullscreen'
 import {
   buildMatchPath,
   getMyInProgressOnlineMatch,
@@ -120,6 +121,7 @@ export const PendingOnlineMatchInvitesBanner = () => {
     }
 
     acceptLockRef.current = true
+    requestMobileGameFullscreen()
     setBusyInviteId(invite.inviteId)
     setErrors((current) => {
       const next = { ...current }

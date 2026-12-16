@@ -1,6 +1,7 @@
 import { Box, Button, Stack, Text } from '@chakra-ui/react'
 import { Link as RouterLink } from 'react-router-dom'
 import { getSessionModeLabel } from '../../lib/history/sessionSummary'
+import { requestMobileGameFullscreen } from '../../lib/fullscreen/requestMobileGameFullscreen'
 import { buildGamePathFromSession } from '../../lib/storage/sessionMatching'
 import { getResumableSnapshot } from '../../lib/storage/visitPersistence'
 
@@ -37,7 +38,14 @@ export const ResumeGameBanner = () => {
           </Text>
         </Stack>
         <Button asChild variant="emphasis" flexShrink={0}>
-          <RouterLink to={resumePath}>Resume game</RouterLink>
+          <RouterLink
+            to={resumePath}
+            onClick={() => {
+              requestMobileGameFullscreen()
+            }}
+          >
+            Resume game
+          </RouterLink>
         </Button>
       </Stack>
     </Box>
