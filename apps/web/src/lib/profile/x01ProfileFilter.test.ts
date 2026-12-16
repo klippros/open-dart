@@ -7,6 +7,7 @@ import { numberDart } from '@open-dart/game/testHelpers'
 import { computeX01Stats, X01StatsFilterId } from '@open-dart/analytics/x01Stats'
 import {
   X01_PROFILE_VARIANTS,
+  getVisibleX01ProfileVariants,
   getX01VariantStats,
   parseX01ProfileVariant,
   pickDefaultX01Variant,
@@ -66,6 +67,16 @@ describe('x01ProfileFilter', () => {
     const stats = computeX01Stats([session()])
     expect(getX01VariantStats(stats, X01StatsFilterId.All).legCount).toBe(1)
     expect(getX01VariantStats(stats, X01StatsFilterId.OneSeventy).legCount).toBe(0)
+  })
+
+  it('hides variants with no legs', () => {
+    const stats = computeX01Stats([session()])
+    expect(
+      getVisibleX01ProfileVariants(
+        X01_PROFILE_VARIANTS,
+        (id) => getX01VariantStats(stats, id).legCount,
+      ).map((variant) => variant.id),
+    ).toEqual([X01StatsFilterId.FiveOhOne, X01StatsFilterId.All])
   })
 
   it('parses toggle values', () => {
