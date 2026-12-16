@@ -1,7 +1,11 @@
-import { SimpleGrid } from '@chakra-ui/react'
-import { computeAroundTheClockSingleSessionStats } from '@open-dart/analytics/aroundTheClockStats'
+import { SimpleGrid, Stack } from '@chakra-ui/react'
+import {
+  computeAroundTheClockSingleSessionStats,
+  computeAroundTheClockSingleSessionTargets,
+} from '@open-dart/analytics/aroundTheClockStats'
 import { formatCount, formatInteger } from '../../lib/analytics/formatAnalytics'
 import type { GameSession } from '@open-dart/game/types/gameSession'
+import { AroundTheClockHeatmap } from '../OwnProfileStats/AroundTheClockHeatmap/AroundTheClockHeatmap'
 import { StatCard } from './StatCard'
 
 export interface AroundTheClockSummaryPanelProps {
@@ -13,29 +17,33 @@ const formatPerFieldDetail = (value: number | null): string | undefined =>
 
 export const AroundTheClockSummaryPanel = ({ session }: AroundTheClockSummaryPanelProps) => {
   const stats = computeAroundTheClockSingleSessionStats(session)
+  const targets = computeAroundTheClockSingleSessionTargets(session)
 
-  if (stats === null) {
+  if (stats === null || targets === null) {
     return null
   }
 
   return (
-    <SimpleGrid columns={{ base: 1, sm: 2 }} gap={3}>
-      <StatCard
-        label="Darts thrown"
-        value={formatInteger(stats.dartsThrown)}
-        detail={formatPerFieldDetail(stats.avgDartsPerField)}
-      />
-      <StatCard
-        label="Fields completed"
-        value={`${stats.fieldsCompleted}/${stats.totalFields}`}
-        detail={
-          stats.isComplete
-            ? 'Full run complete'
-            : stats.currentTargetLabel === null
-              ? undefined
-              : `Stopped on ${stats.currentTargetLabel}`
-        }
-      />
-    </SimpleGrid>
+    <Stack gap={4}>
+      <SimpleGrid columns={{ base: 1, sm: 2 }} gap={3}>
+        <StatCard
+          label="Darts thrown"
+          value={formatInteger(stats.dartsThrown)}
+          detail={formatPerFieldDetail(stats.avgDartsPerField)}
+        />
+        <StatCard
+          label="Fields completed"
+          value={`${stats.fieldsCompleted}/${stats.totalFields}`}
+          detail={
+            stats.isComplete
+              ? 'Full run complete'
+              : stats.currentTargetLabel === null
+                ? undefined
+                : `Stopped on ${stats.currentTargetLabel}`
+          }
+        />
+      </SimpleGrid>
+      <AroundTheClockHeatmap targets={targets} />
+    </Stack>
   )
 }

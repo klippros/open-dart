@@ -256,3 +256,17 @@ export const aggregateAroundTheClockSessionStats = (
     targets: aggregatePerTargetStats(attempts),
   }
 }
+
+export const computeAroundTheClockSingleSessionTargets = (
+  session: GameSession,
+): AroundTheClockPerTargetStats[] | null => {
+  if (!isAroundTheClockConfig(session.mode, session.config)) {
+    return null
+  }
+
+  const { aimMode } = getAroundTheClockConfig(session.config)
+
+  return aggregatePerTargetStats(
+    extractAroundTheClockTargetAttempts(getPrimaryPlayerVisits(session), aimMode),
+  )
+}

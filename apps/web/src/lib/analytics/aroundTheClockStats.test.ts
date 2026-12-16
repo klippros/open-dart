@@ -8,6 +8,7 @@ import { numberDart, missDart, outerBullDart } from '@open-dart/game/testHelpers
 import type { AroundTheClockTargetAttempt } from '@open-dart/analytics/aroundTheClockTargetHits'
 import {
   computeAroundTheClockSingleSessionStats,
+  computeAroundTheClockSingleSessionTargets,
   aggregatePerTargetStats,
   aggregateAroundTheClockSessionStats,
   formatAroundTheClockLiveStatsLabel,
@@ -120,6 +121,61 @@ describe('aroundTheClockStats', () => {
       avgDartsPerTarget: 5,
     })
     expect(formatAroundTheClockLiveStatsLabel(stats)).toBe('4 on target · 5.0 avg')
+  })
+
+  it('computes per-target darts for a single session', () => {
+    const targets = computeAroundTheClockSingleSessionTargets(
+      sampleSession({
+        visits: [
+          {
+            visitIndex: 0,
+            playerId: 'player-1',
+            darts: [
+              numberDart(1, DartMultiplier.Single),
+              missDart(),
+              numberDart(2, DartMultiplier.Single),
+            ],
+            visitScore: 3,
+            scoreBefore: 0,
+            scoreAfter: 2,
+            bust: false,
+            checkout: false,
+          },
+        ],
+      }),
+    )
+
+    expect(targets?.[0]).toMatchObject({
+      label: '1',
+      attemptCount: 1,
+      hitCount: 1,
+      avgDartsPerHit: 1,
+      bestDarts: 1,
+    })
+    expect(targets?.[1]).toMatchObject({
+      label: '2',
+      attemptCount: 2,
+      hitCount: 1,
+      avgDartsPerHit: 2,
+      bestDarts: 2,
+    })
+    expect(targets?.[2]).toMatchObject({
+      label: '3',
+      attemptCount: 0,
+      hitCount: 0,
+      avgDartsPerHit: null,
+      bestDarts: null,
+    })
+  })
+
+  it('returns null per-target stats outside Around the Clock', () => {
+    expect(
+      computeAroundTheClockSingleSessionTargets(
+        sampleSession({
+          mode: GameModeId.X01,
+        }),
+      ),
+    ).toBeNull()
   })
 
   it('computes avg darts per field from total darts and completed fields', () => {
