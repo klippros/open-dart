@@ -63,6 +63,7 @@ export const NinetyNineDartsProfileSection = ({
     groups.find((candidate) => candidate.group === activeGroup) ??
     emptyNinetyNineDartsGroup(activeGroup)
   const toggleGroups = selectable ? playedGroups : [selected]
+  const summaryCards = buildNinetyNineDartsSummaryCards(selected)
 
   return (
     <ProfileModeSection
@@ -90,8 +91,9 @@ export const NinetyNineDartsProfileSection = ({
     >
       <Stack gap={3}>
         <ProfileStatCardGrid
-          cards={buildNinetyNineDartsSummaryCards(selected)}
+          cards={summaryCards}
           empty={selected.sessionCount === 0}
+          columns={summaryCards.length}
           onStatSelect={onStatSelect}
           onOpenBest={onOpenBest}
         />

@@ -14,7 +14,11 @@ import {
   getPublicX01Group,
 } from '../../lib/profile/publicProfileStats'
 import type { PublicProfileStatsModel } from '../../lib/profile/publicProfileStats'
-import { X01_PROFILE_VARIANTS, parseX01ProfileVariant } from '../../lib/profile/x01ProfileFilter'
+import {
+  X01_PROFILE_VARIANTS,
+  getVisibleX01ProfileVariants,
+  parseX01ProfileVariant,
+} from '../../lib/profile/x01ProfileFilter'
 import { PUBLIC_PROFILE_SECTION_ORDER, ProfileSectionId } from '../../lib/profile/profileSections'
 import { JdcChallengeProfileSection } from '../ProfileStatCards/JdcChallengeProfileSection'
 import { NinetyNineDartsProfileSection } from '../ProfileStatCards/NinetyNineDartsProfileSection'
@@ -48,8 +52,16 @@ const renderSection = (
 ): ReactNode => {
   switch (sectionId) {
     case ProfileSectionId.X01: {
+      const visibleVariants = getVisibleX01ProfileVariants(
+        PUBLIC_X01_VARIANTS,
+        (id) => getPublicX01Group(model.x01, id).summary.legCount,
+      )
+      const selectedId = visibleVariants.some((candidate) => candidate.id === x01VariantId)
+        ? x01VariantId
+        : (visibleVariants[0]?.id ?? x01VariantId)
       const variant =
-        PUBLIC_X01_VARIANTS.find((candidate) => candidate.id === x01VariantId) ??
+        visibleVariants.find((candidate) => candidate.id === selectedId) ??
+        PUBLIC_X01_VARIANTS.find((candidate) => candidate.id === selectedId) ??
         PUBLIC_X01_VARIANTS[1] ??
         PUBLIC_X01_VARIANTS[0]
       const group = getPublicX01Group(model.x01, variant.id)
@@ -58,10 +70,10 @@ const renderSection = (
 
       return (
         <ProfileModeSection
-          title="x01"
-          trailing={
+          ariaLabel="x01"
+          leading={
             <StatsVariantToggle
-              items={PUBLIC_X01_VARIANTS.map((candidate) => ({
+              items={visibleVariants.map((candidate) => ({
                 value: candidate.id,
                 label: candidate.label,
                 count: getPublicX01Group(model.x01, candidate.id).summary.legCount,
@@ -77,7 +89,7 @@ const renderSection = (
               empty={empty}
             />
             {empty ? null : (
-              <ProfileDisclosure label="More x01 stats">
+              <ProfileDisclosure label="More stats">
                 <X01DetailTable rows={buildX01DetailRows(group.detail, context)} />
               </ProfileDisclosure>
             )}

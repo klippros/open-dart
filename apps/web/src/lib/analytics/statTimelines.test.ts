@@ -226,7 +226,7 @@ describe('statTimelines', () => {
         scope: { type: 'x01-501' },
         metric: 'threeDartAverage',
         metricLabel: '3-dart average',
-        scopeLabel: '501 · checked out',
+        scopeLabel: '501 · finished',
         checkedOutOnly: true,
       },
     )

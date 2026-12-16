@@ -64,14 +64,12 @@ const pickResultDetail = (details: string[]): string | null => {
 }
 
 export const getMatchResultLabel = (session: GameSession): string | null => {
-  if (session.mode === GameModeId.BigNumbers || session.mode === GameModeId.OneTwentyOne) {
+  if (
+    session.mode === GameModeId.AroundTheClock ||
+    session.mode === GameModeId.BigNumbers ||
+    session.mode === GameModeId.OneTwentyOne
+  ) {
     return null
-  }
-
-  if (session.mode === GameModeId.AroundTheClock) {
-    const stats = computeAroundTheClockSingleSessionStats(session)
-
-    return stats === null ? null : String(stats.dartsThrown)
   }
 
   if (session.mode === GameModeId.Bob27) {

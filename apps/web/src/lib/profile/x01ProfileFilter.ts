@@ -35,6 +35,12 @@ export const pickDefaultX01Variant = (x01: X01Stats): X01StatsFilterId =>
   X01_PROFILE_VARIANTS.find((variant) => getX01VariantStats(x01, variant.id).legCount > 0)?.id ??
   X01StatsFilterId.FiveOhOneOnline
 
+/** Variants that have at least one leg; empty modes stay out of the filter. */
+export const getVisibleX01ProfileVariants = (
+  variants: readonly X01ProfileVariant[],
+  getLegCount: (id: X01StatsFilterId) => number,
+): X01ProfileVariant[] => variants.filter((variant) => getLegCount(variant.id) > 0)
+
 export const parseX01ProfileVariant = (value: string): X01StatsFilterId | null => {
   switch (value) {
     case '501-online':
