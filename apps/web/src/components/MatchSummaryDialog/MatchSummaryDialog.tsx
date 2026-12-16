@@ -60,7 +60,7 @@ export const MatchSummaryDialog = ({
               <MatchSummaryBody session={session} />
             </Dialog.Body>
           </Box>
-          <ShareResultActions shareRootRef={shareRootRef} />
+          <ShareResultActions shareRootRef={shareRootRef} fileNameParts={[header.modeLabel]} />
           <Dialog.Footer>
             <Stack gap={3} w="full">
               <Stack direction={{ base: 'column', sm: 'row' }} gap={3} w="full">

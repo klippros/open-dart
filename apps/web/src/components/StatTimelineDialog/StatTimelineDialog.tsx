@@ -90,7 +90,10 @@ export const StatTimelineDialog = ({
                 )}
               </Dialog.Body>
             </Box>
-            <ShareResultActions shareRootRef={shareRootRef} fileName="open-dart-chart.png" />
+            <ShareResultActions
+              shareRootRef={shareRootRef}
+              fileNameParts={[timeline.metricLabel, timeline.scopeLabel]}
+            />
             <Text px={{ base: 4, md: 6 }} pb={2} color="whiteAlpha.700" fontSize="sm">
               Select a point for details, then tap the card to open the session
             </Text>

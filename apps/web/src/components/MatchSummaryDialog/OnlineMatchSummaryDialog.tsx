@@ -103,7 +103,7 @@ export const OnlineMatchSummaryDialog = ({
               </Stack>
             </Dialog.Body>
           </Box>
-          <ShareResultActions shareRootRef={shareRootRef} />
+          <ShareResultActions shareRootRef={shareRootRef} fileNameParts={[header.modeLabel]} />
           <Dialog.CloseTrigger />
         </Dialog.Content>
       </Dialog.Positioner>

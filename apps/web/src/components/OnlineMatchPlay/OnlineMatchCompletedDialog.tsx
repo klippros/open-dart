@@ -49,7 +49,7 @@ export const OnlineMatchCompletedDialog = ({ open, session }: OnlineMatchComplet
               <MatchSummaryBody session={session} />
             </Dialog.Body>
           </Box>
-          <ShareResultActions shareRootRef={shareRootRef} />
+          <ShareResultActions shareRootRef={shareRootRef} fileNameParts={[header.modeLabel]} />
           <Dialog.Footer>
             <Button asChild variant="emphasis" w="full">
               <RouterLink to="/play">Back to play</RouterLink>

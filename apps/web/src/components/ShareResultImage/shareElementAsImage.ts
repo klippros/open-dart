@@ -25,7 +25,7 @@ export interface DeliverCapturedImageOptions {
   downloadBlob?: (blob: Blob, fileName: string) => void
 }
 
-const DEFAULT_FILE_NAME = 'open-dart-result.png'
+const DEFAULT_FILE_NAME = 'opendart-result.png'
 const DEFAULT_SHARE_TITLE = 'Open Dart result'
 const SHARE_CAPTURE_MIN_WIDTH_PX = 640
 const PNG_MIME = 'image/png'

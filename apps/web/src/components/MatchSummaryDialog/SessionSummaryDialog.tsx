@@ -71,7 +71,7 @@ export const SessionSummaryDialog = ({
                 <MatchSummaryBody session={session} initialLegNumber={initialLegNumber} />
               </Dialog.Body>
             </Box>
-            <ShareResultActions shareRootRef={shareRootRef} />
+            <ShareResultActions shareRootRef={shareRootRef} fileNameParts={[header.modeLabel]} />
             <Dialog.CloseTrigger />
           </Dialog.Content>
         </Dialog.Positioner>

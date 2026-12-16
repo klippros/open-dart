@@ -3,12 +3,14 @@ import { faDownload, faShareNodes } from '@fortawesome/free-solid-svg-icons'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { useRef, useState } from 'react'
 import { toolbarControlSize } from '../../layout'
+import { buildShareImageFileName } from './buildShareImageFileName'
 import type { ShareImageMode } from './shareElementAsImage'
 import { deliverCapturedImage } from './shareElementAsImage'
 
 export interface ShareResultButtonProps {
   getImageBlob: () => Promise<Blob>
   mode?: ShareImageMode
+  fileNameParts?: (string | null | undefined)[]
   fileName?: string
 }
 
@@ -44,11 +46,15 @@ const isNotAllowedError = (error: unknown): boolean =>
 export const ShareResultButton = ({
   getImageBlob,
   mode = 'share',
+  fileNameParts,
   fileName,
 }: ShareResultButtonProps) => {
   const [status, setStatus] = useState<ShareButtonStatus>('idle')
   const resetTimerRef = useRef<number | null>(null)
   const label = labelForStatus(mode, status)
+
+  const resolveFileName = (): string =>
+    fileName ?? buildShareImageFileName(fileNameParts ?? ['result'])
 
   const clearResetTimer = () => {
     if (resetTimerRef.current !== null) {
@@ -71,7 +77,7 @@ export const ShareResultButton = ({
 
     try {
       const blob = await getImageBlob()
-      const outcome = await deliverCapturedImage(blob, { mode, fileName })
+      const outcome = await deliverCapturedImage(blob, { mode, fileName: resolveFileName() })
 
       if (outcome === 'copied') {
         setStatus('copied')
