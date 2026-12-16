@@ -5,6 +5,7 @@ import {
   canShareImageFiles,
   canWriteClipboardPng,
   deliverCapturedImage,
+  isCoarsePointerShareSurface,
   prepareCloneForCapture,
   shareElementAsImage,
   supportsDistinctShareAction,
@@ -16,8 +17,23 @@ vi.mock('html-to-image', () => ({
 
 const pngBlob = new Blob([new Uint8Array([1, 2, 3])], { type: 'image/png' })
 
+const mockPointerCoarse = (matches: boolean) => {
+  vi.spyOn(window, 'matchMedia').mockImplementation(
+    (query: string) =>
+      ({
+        matches: query === '(pointer: coarse)' ? matches : false,
+        media: query,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+        onchange: null,
+      }) as unknown as MediaQueryList,
+  )
+}
+
 afterEach(() => {
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
   document.body.replaceChildren()
 })
 
@@ -44,7 +60,21 @@ describe('share capability detection', () => {
   })
 
   it('requires a distinct share path before showing Share', () => {
+    mockPointerCoarse(false)
     expect(supportsDistinctShareAction(() => true)).toBe(true)
+    expect(supportsDistinctShareAction(() => false)).toBe(canWriteClipboardPng())
+  })
+
+  it('ignores clipboard-only Share on coarse-pointer surfaces', () => {
+    mockPointerCoarse(true)
+    expect(isCoarsePointerShareSurface()).toBe(true)
+    expect(supportsDistinctShareAction(() => false)).toBe(false)
+    expect(supportsDistinctShareAction(() => true)).toBe(true)
+  })
+
+  it('allows clipboard Share on fine-pointer surfaces', () => {
+    mockPointerCoarse(false)
+    expect(isCoarsePointerShareSurface()).toBe(false)
     expect(supportsDistinctShareAction(() => false)).toBe(canWriteClipboardPng())
   })
 })
@@ -141,6 +171,24 @@ describe('deliverCapturedImage', () => {
     ).rejects.toMatchObject({ name: 'NotAllowedError' })
 
     expect(writeClipboardImage).not.toHaveBeenCalled()
+    expect(downloadBlob).not.toHaveBeenCalled()
+  })
+
+  it('does not download when clipboard share fails', async () => {
+    const downloadBlob = vi.fn()
+
+    await expect(
+      deliverCapturedImage(pngBlob, {
+        mode: 'share',
+        canShare: () => false,
+        share: vi.fn(async () => undefined),
+        writeClipboardImage: vi.fn(async () => {
+          throw new Error('Clipboard write failed')
+        }),
+        downloadBlob,
+      }),
+    ).rejects.toThrow('Clipboard write failed')
+
     expect(downloadBlob).not.toHaveBeenCalled()
   })
 })

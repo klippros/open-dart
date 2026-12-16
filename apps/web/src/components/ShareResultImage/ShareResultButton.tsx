@@ -1,16 +1,17 @@
-import { Button } from '@chakra-ui/react'
+import { IconButton } from '@chakra-ui/react'
 import { faDownload, faShareNodes } from '@fortawesome/free-solid-svg-icons'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { useRef, useState } from 'react'
+import { toolbarControlSize } from '../../layout'
+import { buildShareImageFileName } from './buildShareImageFileName'
 import type { ShareImageMode } from './shareElementAsImage'
 import { deliverCapturedImage } from './shareElementAsImage'
 
 export interface ShareResultButtonProps {
   getImageBlob: () => Promise<Blob>
   mode?: ShareImageMode
+  fileNameParts?: (string | null | undefined)[]
   fileName?: string
-  w?: string | number
-  flex?: string | number
 }
 
 type ShareButtonStatus = 'idle' | 'loading' | 'copied' | 'saved' | 'ready' | 'error'
@@ -45,12 +46,15 @@ const isNotAllowedError = (error: unknown): boolean =>
 export const ShareResultButton = ({
   getImageBlob,
   mode = 'share',
+  fileNameParts,
   fileName,
-  w,
-  flex,
 }: ShareResultButtonProps) => {
   const [status, setStatus] = useState<ShareButtonStatus>('idle')
   const resetTimerRef = useRef<number | null>(null)
+  const label = labelForStatus(mode, status)
+
+  const resolveFileName = (): string =>
+    fileName ?? buildShareImageFileName(fileNameParts ?? ['result'])
 
   const clearResetTimer = () => {
     if (resetTimerRef.current !== null) {
@@ -73,7 +77,7 @@ export const ShareResultButton = ({
 
     try {
       const blob = await getImageBlob()
-      const outcome = await deliverCapturedImage(blob, { mode, fileName })
+      const outcome = await deliverCapturedImage(blob, { mode, fileName: resolveFileName() })
 
       if (outcome === 'copied') {
         setStatus('copied')
@@ -101,11 +105,18 @@ export const ShareResultButton = ({
   }
 
   return (
-    <Button
+    <IconButton
       type="button"
-      variant="cta"
-      w={w}
-      flex={flex}
+      aria-label={label}
+      title={label}
+      variant="ghost"
+      color="whiteAlpha.800"
+      minW={toolbarControlSize}
+      w={toolbarControlSize}
+      h={toolbarControlSize}
+      p={0}
+      _hover={{ color: 'white', bg: 'transparent' }}
+      _active={{ bg: 'transparent' }}
       disabled={status === 'loading'}
       onClick={() => {
         void handleClick()
@@ -113,9 +124,8 @@ export const ShareResultButton = ({
     >
       <FontAwesomeIcon
         icon={mode === 'save' ? faDownload : faShareNodes}
-        style={{ marginRight: 8 }}
+        style={{ fontSize: '1.25rem' }}
       />
-      {labelForStatus(mode, status)}
-    </Button>
+    </IconButton>
   )
 }

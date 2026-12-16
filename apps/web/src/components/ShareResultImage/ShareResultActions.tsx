@@ -6,6 +6,9 @@ import { captureElementAsPngBlob, supportsDistinctShareAction } from './shareEle
 
 export interface ShareResultActionsProps {
   shareRootRef: RefObject<HTMLElement | null>
+  /** Human labels for the download name (mode, metric, scope). Timestamped at click. */
+  fileNameParts?: (string | null | undefined)[]
+  /** Explicit filename override (tests). */
   fileName?: string
 }
 
@@ -37,9 +40,13 @@ const startCapture = (
 }
 
 /** Share (OS sheet / clipboard) plus Save (download) for desktop share sheets without Save. */
-export const ShareResultActions = ({ shareRootRef, fileName }: ShareResultActionsProps) => {
+export const ShareResultActions = ({
+  shareRootRef,
+  fileNameParts,
+  fileName,
+}: ShareResultActionsProps) => {
   const preparedRef = useRef<Promise<Blob> | null>(null)
-  // Firefox Android can share text/URLs but not files, so Share would only download.
+  // Hide Share when it cannot open a file share sheet (or desktop clipboard copy).
   const showShare = supportsDistinctShareAction()
 
   const getImageBlob = (): Promise<Blob> => startCapture(shareRootRef, preparedRef)
@@ -63,11 +70,21 @@ export const ShareResultActions = ({ shareRootRef, fileName }: ShareResultAction
   }, [shareRootRef])
 
   return (
-    <Stack direction={{ base: 'column', sm: 'row' }} gap={3} w="full">
+    <Stack direction="row" justify="flex-end" gap={1} w="full" px={6} pt={1} pb={1}>
       {showShare && (
-        <ShareResultButton getImageBlob={getImageBlob} mode="share" fileName={fileName} flex="1" />
+        <ShareResultButton
+          getImageBlob={getImageBlob}
+          mode="share"
+          fileNameParts={fileNameParts}
+          fileName={fileName}
+        />
       )}
-      <ShareResultButton getImageBlob={getImageBlob} mode="save" fileName={fileName} flex="1" />
+      <ShareResultButton
+        getImageBlob={getImageBlob}
+        mode="save"
+        fileNameParts={fileNameParts}
+        fileName={fileName}
+      />
     </Stack>
   )
 }

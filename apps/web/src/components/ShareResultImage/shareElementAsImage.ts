@@ -25,7 +25,7 @@ export interface DeliverCapturedImageOptions {
   downloadBlob?: (blob: Blob, fileName: string) => void
 }
 
-const DEFAULT_FILE_NAME = 'open-dart-result.png'
+const DEFAULT_FILE_NAME = 'opendart-result.png'
 const DEFAULT_SHARE_TITLE = 'Open Dart result'
 const SHARE_CAPTURE_MIN_WIDTH_PX = 640
 const PNG_MIME = 'image/png'
@@ -113,10 +113,23 @@ export const canWriteClipboardPng = (): boolean => {
   return true
 }
 
+/**
+ * Phones/tablets expect an OS share sheet for images. Clipboard-only "Share"
+ * is a desktop fallback (and on Firefox Android it often just downloads).
+ */
+export const isCoarsePointerShareSurface = (): boolean => {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return false
+  }
+
+  return window.matchMedia('(pointer: coarse)').matches
+}
+
 /** Share is only useful when it can do something other than a plain download. */
 export const supportsDistinctShareAction = (
   canShare: (data: ShareData) => boolean = defaultCanShare,
-): boolean => canShareImageFiles(canShare) || canWriteClipboardPng()
+): boolean =>
+  canShareImageFiles(canShare) || (!isCoarsePointerShareSurface() && canWriteClipboardPng())
 
 const defaultShare = async (data: ShareData): Promise<void> => {
   if (typeof navigator === 'undefined' || typeof navigator.share !== 'function') {
@@ -290,13 +303,9 @@ export const deliverCapturedImage = async (
     }
   }
 
-  try {
-    await writeClipboardImage(blob)
-    return 'copied'
-  } catch {
-    downloadBlob(blob, fileName)
-    return 'downloaded'
-  }
+  // Do not fall through to download — that makes Share identical to Save.
+  await writeClipboardImage(blob)
+  return 'copied'
 }
 
 export const shareElementAsImage = async (

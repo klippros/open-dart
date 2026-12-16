@@ -1,4 +1,4 @@
-import { Box, Button, Dialog, Stack } from '@chakra-ui/react'
+import { Box, Button, Dialog } from '@chakra-ui/react'
 import { useRef } from 'react'
 import type { GameSession } from '@open-dart/game/types/gameSession'
 import { Link as RouterLink } from 'react-router-dom'
@@ -45,17 +45,15 @@ export const OnlineMatchCompletedDialog = ({ open, session }: OnlineMatchComplet
                 <MatchSummaryTitle header={header} playerName={playerName} branded />
               </Dialog.Title>
             </Dialog.Header>
-            <Dialog.Body>
+            <Dialog.Body pb={2}>
               <MatchSummaryBody session={session} />
             </Dialog.Body>
           </Box>
+          <ShareResultActions shareRootRef={shareRootRef} fileNameParts={[header.modeLabel]} />
           <Dialog.Footer>
-            <Stack gap={3} w="full">
-              <ShareResultActions shareRootRef={shareRootRef} />
-              <Button asChild variant="emphasis" w="full">
-                <RouterLink to="/play">Back to play</RouterLink>
-              </Button>
-            </Stack>
+            <Button asChild variant="emphasis" w="full">
+              <RouterLink to="/play">Back to play</RouterLink>
+            </Button>
           </Dialog.Footer>
         </Dialog.Content>
       </Dialog.Positioner>
