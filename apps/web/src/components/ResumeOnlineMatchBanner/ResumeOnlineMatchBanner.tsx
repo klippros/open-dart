@@ -4,6 +4,7 @@ import { Link as RouterLink } from 'react-router-dom'
 import { useAuth } from '../../hooks/authContext'
 import { useUnexpectedError } from '../../hooks/useUnexpectedError'
 import { getExpectedErrorMessage } from '../../lib/errors/expectedErrorMessage'
+import { requestMobileGameFullscreen } from '../../lib/fullscreen/requestMobileGameFullscreen'
 import { buildMatchPath } from '../../lib/matchServer/api'
 import { cancelOnlineWaitingMatch } from '../../lib/matchServer/onlineMatchCancel'
 import type { InProgressOnlineMatchRow } from '../../lib/matchServer/types'
@@ -72,7 +73,12 @@ export const ResumeOnlineMatchBanner = ({
         </Button>
       ) : null}
       <Button asChild variant="emphasis">
-        <RouterLink to={buildMatchPath(match.id)}>
+        <RouterLink
+          to={buildMatchPath(match.id)}
+          onClick={() => {
+            requestMobileGameFullscreen()
+          }}
+        >
           {isWaiting ? 'Return to lobby' : 'Return to match'}
         </RouterLink>
       </Button>

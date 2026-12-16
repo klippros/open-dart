@@ -62,7 +62,7 @@ describe('x01Presets', () => {
         doubleIn: true,
         doubleOut: false,
       }),
-    ).toBe('/game/match-setup?start=401&doubleIn=1&doubleOut=0')
+    ).toBe('/play?setup=x01&start=401&doubleIn=1&doubleOut=0')
 
     expect(buildX01GameSearchParams(x01PresetConfigs[X01PresetId.FiveOhOne]).toString()).toBe(
       'start=501',
@@ -81,7 +81,7 @@ describe('x01Presets', () => {
   })
 
   it('builds the 170 preset path', () => {
-    expect(buildX01PresetPath(X01PresetId.OneSeventy)).toBe('/game/match-setup?preset=170')
+    expect(buildX01PresetPath(X01PresetId.OneSeventy)).toBe('/play?setup=x01&preset=170')
   })
 
   it('parses optional start score input for forms', () => {

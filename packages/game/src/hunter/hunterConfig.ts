@@ -17,7 +17,7 @@ export const parseHunterConfigFromSearchParams = (params: URLSearchParams): Hunt
   return { startingPlayerIndex }
 }
 
-export const buildHunterSetupPath = (): string => '/game/hunter/setup'
+export const buildHunterSetupPath = (): string => '/play?setup=hunter'
 
 export const buildHunterGamePath = (
   config: HunterConfig,

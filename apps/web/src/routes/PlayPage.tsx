@@ -1,5 +1,6 @@
 import { Box, Stack } from '@chakra-ui/react'
 import { ContentContainer } from '../components/ContentContainer'
+import { GameSetupDialogHost } from '../components/GameSetup/GameSetupDialogHost'
 import { PlayPageMatchSection } from '../components/PlayPage/PlayPageMatchSection'
 import { PlayPagePracticeSection } from '../components/PlayPage/PlayPagePracticeSection'
 import { ResumeGameBanner } from '../components/ResumeGameBanner/ResumeGameBanner'
@@ -28,6 +29,7 @@ export const PlayPage = () => {
           <PlayPagePracticeSection />
         </Stack>
       </Box>
+      <GameSetupDialogHost />
     </ContentContainer>
   )
 }

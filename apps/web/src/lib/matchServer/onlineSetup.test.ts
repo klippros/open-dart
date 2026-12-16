@@ -38,11 +38,11 @@ describe('onlineSetup', () => {
   })
 
   it('builds setup paths with play=online while preserving existing query params', () => {
-    expect(buildOnlineSetupPath('/game/claim-the-board/setup')).toBe(
-      `/game/claim-the-board/setup?${ONLINE_PLAY_QUERY_KEY}=${ONLINE_PLAY_QUERY_VALUE}`,
+    expect(buildOnlineSetupPath('/play?setup=claim-the-board')).toBe(
+      `/play?setup=claim-the-board&${ONLINE_PLAY_QUERY_KEY}=${ONLINE_PLAY_QUERY_VALUE}`,
     )
     expect(buildOnlineSetupPath(buildX01PresetPath(X01PresetId.FiveOhOne))).toBe(
-      `/game/match-setup?preset=501&${ONLINE_PLAY_QUERY_KEY}=${ONLINE_PLAY_QUERY_VALUE}`,
+      `/play?setup=x01&preset=501&${ONLINE_PLAY_QUERY_KEY}=${ONLINE_PLAY_QUERY_VALUE}`,
     )
   })
 

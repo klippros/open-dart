@@ -126,7 +126,7 @@ export const buildX01GameSearchParams = (config: X01Config): URLSearchParams => 
 }
 
 export const buildX01PresetPath = (presetId: X01PresetId): string =>
-  `/game/match-setup?preset=${presetId}`
+  `/play?setup=x01&preset=${presetId}`
 
 export const buildX01CustomGamePath = (config: X01Config): string =>
-  `/game/match-setup?${buildX01GameSearchParams(config).toString()}`
+  `/play?setup=x01&${buildX01GameSearchParams(config).toString()}`

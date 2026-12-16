@@ -53,7 +53,7 @@ http://localhost:5173/auth/callback
 https://opendart.app/auth/callback
 ```
 
-Post-sign-in destinations (for example `/game/match-setup`) are stored in the
+Post-sign-in destinations (for example `/play?setup=x01&preset=501`) are stored in the
 browser and are not part of the redirect URL.
 
 For another deployment, replace the production origin and keep the
