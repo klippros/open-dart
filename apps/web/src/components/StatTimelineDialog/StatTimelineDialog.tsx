@@ -1,4 +1,4 @@
-import { Box, Dialog, Portal, Stack, Text } from '@chakra-ui/react'
+import { Box, Dialog, Portal, Text } from '@chakra-ui/react'
 import { useRef } from 'react'
 import type { StatTimeline, StatTimelinePoint } from '../../lib/analytics/statTimelines'
 import { darkDialogContentProps } from '../darkDialogContentProps'
@@ -90,14 +90,10 @@ export const StatTimelineDialog = ({
                 )}
               </Dialog.Body>
             </Box>
+            <ShareResultActions shareRootRef={shareRootRef} fileName="open-dart-chart.png" />
             <Text px={{ base: 4, md: 6 }} pb={2} color="whiteAlpha.700" fontSize="sm">
               Select a point for details, then tap the card to open the session
             </Text>
-            <Dialog.Footer px={{ base: 4, md: 6 }}>
-              <Stack w="full">
-                <ShareResultActions shareRootRef={shareRootRef} fileName="open-dart-chart.png" />
-              </Stack>
-            </Dialog.Footer>
           </Dialog.Content>
         </Dialog.Positioner>
       </Portal>

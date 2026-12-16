@@ -56,10 +56,11 @@ export const MatchSummaryDialog = ({
                 <MatchSummaryTitle header={header} playerName={playerName} branded />
               </Dialog.Title>
             </Dialog.Header>
-            <Dialog.Body>
+            <Dialog.Body pb={2}>
               <MatchSummaryBody session={session} />
             </Dialog.Body>
           </Box>
+          <ShareResultActions shareRootRef={shareRootRef} />
           <Dialog.Footer>
             <Stack gap={3} w="full">
               <Stack direction={{ base: 'column', sm: 'row' }} gap={3} w="full">
@@ -73,7 +74,6 @@ export const MatchSummaryDialog = ({
                   <RouterLink to="/play">Finish</RouterLink>
                 </Button>
               </Stack>
-              <ShareResultActions shareRootRef={shareRootRef} />
               {showSignIn && (
                 <Button
                   variant="cta"

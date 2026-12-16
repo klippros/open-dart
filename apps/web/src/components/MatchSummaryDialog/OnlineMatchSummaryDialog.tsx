@@ -76,7 +76,7 @@ export const OnlineMatchSummaryDialog = ({
                 />
               </Dialog.Title>
             </Dialog.Header>
-            <Dialog.Body>
+            <Dialog.Body pb={2}>
               <Stack gap={1}>
                 {opponentName !== null && (
                   <HStack gap={1} minW={0}>
@@ -103,11 +103,7 @@ export const OnlineMatchSummaryDialog = ({
               </Stack>
             </Dialog.Body>
           </Box>
-          <Dialog.Footer>
-            <Stack w="full">
-              <ShareResultActions shareRootRef={shareRootRef} />
-            </Stack>
-          </Dialog.Footer>
+          <ShareResultActions shareRootRef={shareRootRef} />
           <Dialog.CloseTrigger />
         </Dialog.Content>
       </Dialog.Positioner>

@@ -1,4 +1,4 @@
-import { Box, Dialog, Portal, Stack } from '@chakra-ui/react'
+import { Box, Dialog, Portal } from '@chakra-ui/react'
 import { useRef } from 'react'
 import type { GameSession } from '@open-dart/game/types/gameSession'
 import { useAuth } from '../../hooks/authContext'
@@ -67,15 +67,11 @@ export const SessionSummaryDialog = ({
                   <MatchSummaryTitle header={header} playerName={playerName} branded />
                 </Dialog.Title>
               </Dialog.Header>
-              <Dialog.Body>
+              <Dialog.Body pb={2}>
                 <MatchSummaryBody session={session} initialLegNumber={initialLegNumber} />
               </Dialog.Body>
             </Box>
-            <Dialog.Footer>
-              <Stack w="full">
-                <ShareResultActions shareRootRef={shareRootRef} />
-              </Stack>
-            </Dialog.Footer>
+            <ShareResultActions shareRootRef={shareRootRef} />
             <Dialog.CloseTrigger />
           </Dialog.Content>
         </Dialog.Positioner>
