@@ -21,7 +21,9 @@ describe('klipprosHost', () => {
   it('treats a local game and an online match as play routes', () => {
     expect(isLegacyPlayRoute('/game')).toBe(true)
     expect(isLegacyPlayRoute('/match/abc')).toBe(true)
+    expect(isLegacyPlayRoute('/match/abc/camera')).toBe(true)
     expect(isLegacyPlayRoute('/match/new')).toBe(false)
+    expect(isLegacyPlayRoute('/match/new/camera')).toBe(false)
     expect(isLegacyPlayRoute('/')).toBe(false)
     expect(isLegacyPlayRoute('/profile')).toBe(false)
     expect(isLegacyPlayRoute('/history')).toBe(false)
@@ -42,6 +44,13 @@ describe('klipprosHost', () => {
     ).toBe(false)
     expect(
       shouldRedirectKlipprosSignedInUser('klippros.com', AuthStatus.Authenticated, '/match/abc'),
+    ).toBe(false)
+    expect(
+      shouldRedirectKlipprosSignedInUser(
+        'klippros.com',
+        AuthStatus.Authenticated,
+        '/match/abc/camera',
+      ),
     ).toBe(false)
     expect(shouldRedirectKlipprosSignedInUser('klippros.com', AuthStatus.Anonymous, '/')).toBe(
       false,

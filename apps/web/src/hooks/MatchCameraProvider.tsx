@@ -858,6 +858,10 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
           publishPeerStatus(connection, stuck)
           logCameraWebRtc('answer-timeout', { status: formatPeerConnectionStatus(connection) })
           setPreviewError('Camera connection timed out waiting for the opponent.')
+          setWatchingOpponent(false)
+          watchingRef.current = false
+          serverWatchingRef.current = false
+          sendCamera({ kind: CameraMessageKind.WatchStop })
           closeViewerPeer()
         }
       }, 3000)
@@ -1241,6 +1245,7 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
             setWatchingOpponent(false)
             watchingRef.current = false
             serverWatchingRef.current = false
+            setPreviewError(null)
             closeViewerPeer()
             closePublisherPeer()
           }

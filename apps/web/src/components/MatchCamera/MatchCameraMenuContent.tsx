@@ -18,7 +18,14 @@ const selectStyles = {
   padding: '0.55rem 0.75rem',
 }
 
-export const MatchCameraMenuContent = () => {
+export interface MatchCameraMenuContentProps {
+  /** When false, Start/Stop leave the settings panel open (dedicated camera page). */
+  closeOnStreamChange?: boolean
+}
+
+export const MatchCameraMenuContent = ({
+  closeOnStreamChange = true,
+}: MatchCameraMenuContentProps) => {
   const {
     localDevices,
     pendingDeviceId,
@@ -92,7 +99,7 @@ export const MatchCameraMenuContent = () => {
     setPrivacyNoticeAccepted(true)
     void (async () => {
       const started = await confirmPendingLocal()
-      if (started) {
+      if (started && closeOnStreamChange) {
         setMenuOpen(false)
       }
     })()
@@ -100,7 +107,11 @@ export const MatchCameraMenuContent = () => {
 
   const onStopStreaming = () => {
     clearConfirmed()
-    setMenuOpen(false)
+    if (closeOnStreamChange) {
+      setMenuOpen(false)
+      return
+    }
+    void refreshDevices({ requestPermission: true })
   }
 
   const isStreaming = confirmedSource !== null

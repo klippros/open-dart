@@ -187,6 +187,7 @@ export interface OnlineMatchInvite {
 export interface InProgressOnlineMatchRow {
   id: string
   status: MatchStatus
+  play_mode: PlayMode
   mode: string
   legs_to_win: number
   invite_token: string

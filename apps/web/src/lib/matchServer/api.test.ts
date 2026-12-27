@@ -4,6 +4,7 @@ import { AroundTheClockAimMode } from '@open-dart/game/types/aroundTheClock'
 import {
   buildInviteAbsoluteUrl,
   buildInvitePath,
+  buildMatchCameraPath,
   buildMatchPath,
   buildOnlineCreateMatchBody,
   buildV1CreateMatchBody,
@@ -51,6 +52,7 @@ describe('matchServer api helpers', () => {
 
     expect(buildInvitePath(token)).toBe(`/match/join/${token}`)
     expect(buildMatchPath(matchId)).toBe(`/match/${matchId}`)
+    expect(buildMatchCameraPath(matchId)).toBe(`/match/${matchId}/camera`)
     expect(buildInviteAbsoluteUrl(token, 'https://example.com', '/')).toBe(
       `https://example.com/match/join/${token}`,
     )

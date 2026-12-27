@@ -304,6 +304,8 @@ export const buildInviteAbsoluteUrl = (
 
 export const buildMatchPath = (matchId: string): string => `/match/${matchId}`
 
+export const buildMatchCameraPath = (matchId: string): string => `/match/${matchId}/camera`
+
 const mapInviteRow = (row: Record<string, unknown>): OnlineMatchInvite => ({
   matchId: readString(row.match_id),
   status: readString(row.status),
@@ -360,6 +362,7 @@ const mapInProgressRow = (row: Record<string, unknown>): InProgressOnlineMatchRo
   }
 
   const statusRaw = readString(row.status)
+  const playModeRaw = readString(row.play_mode)
 
   if (!isMatchStatus(statusRaw)) {
     return null
@@ -368,6 +371,7 @@ const mapInProgressRow = (row: Record<string, unknown>): InProgressOnlineMatchRo
   return {
     id: row.id,
     status: statusRaw,
+    play_mode: isPlayMode(playModeRaw) ? playModeRaw : PlayMode.Asynchronous,
     mode: readString(row.mode),
     legs_to_win: readNumber(row.legs_to_win),
     invite_token: readString(row.invite_token),

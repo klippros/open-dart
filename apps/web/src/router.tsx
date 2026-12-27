@@ -7,6 +7,7 @@ import { HomePage } from './routes/HomePage'
 import { ImpressumPage } from './routes/ImpressumPage'
 import { PrivacyPolicyPage } from './routes/PrivacyPolicyPage'
 import { LegacySetupRedirect } from './routes/LegacySetupRedirect'
+import { OnlineMatchCameraPage } from './routes/OnlineMatchCameraPage'
 import { OnlineMatchJoinPage } from './routes/OnlineMatchJoinPage'
 import { OnlineMatchNewPage } from './routes/OnlineMatchNewPage'
 import { OnlineMatchPage } from './routes/OnlineMatchPage'
@@ -37,6 +38,7 @@ export const router = createBrowserRouter(
             { path: 'game/big-numbers/setup', element: <LegacySetupRedirect /> },
             { path: 'match/new', element: <OnlineMatchNewPage /> },
             { path: 'match/join/:token', element: <OnlineMatchJoinPage /> },
+            { path: 'match/:id/camera', element: <OnlineMatchCameraPage /> },
             { path: 'match/:id', element: <OnlineMatchPage /> },
             { path: 'auth/callback', element: <AuthCallbackPage /> },
             { path: OWN_PROFILE_PATH, element: <OwnProfileRoute /> },
