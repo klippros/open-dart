@@ -1,14 +1,20 @@
 import { describe, expect, it } from 'vitest'
+import { DEFAULT_CAMERA_CROP } from './cropSquare'
 import { isCameraDraftDirty, resolvePendingDeviceForConfirmed } from './cameraDraft'
+
+const crop = (overrides: Partial<typeof DEFAULT_CAMERA_CROP> = {}) => ({
+  ...DEFAULT_CAMERA_CROP,
+  ...overrides,
+})
 
 describe('isCameraDraftDirty', () => {
   it('is clean with no confirmed camera', () => {
     expect(
       isCameraDraftDirty({
         pendingDeviceId: 'cam-a',
-        draftZoom: 2,
+        draftCrop: crop({ zoom: 2 }),
         confirmedSource: null,
-        liveZoom: 1,
+        liveCrop: DEFAULT_CAMERA_CROP,
       }),
     ).toBe(false)
   })
@@ -17,9 +23,20 @@ describe('isCameraDraftDirty', () => {
     expect(
       isCameraDraftDirty({
         pendingDeviceId: 'cam-a',
-        draftZoom: 2,
+        draftCrop: crop({ zoom: 2 }),
         confirmedSource: { kind: 'local', id: 'cam-a' },
-        liveZoom: 1,
+        liveCrop: DEFAULT_CAMERA_CROP,
+      }),
+    ).toBe(true)
+  })
+
+  it('detects pan-only drafts on a local camera', () => {
+    expect(
+      isCameraDraftDirty({
+        pendingDeviceId: 'cam-a',
+        draftCrop: crop({ centerX: 0.3 }),
+        confirmedSource: { kind: 'local', id: 'cam-a' },
+        liveCrop: DEFAULT_CAMERA_CROP,
       }),
     ).toBe(true)
   })
@@ -28,20 +45,20 @@ describe('isCameraDraftDirty', () => {
     expect(
       isCameraDraftDirty({
         pendingDeviceId: 'cam-b',
-        draftZoom: 1,
+        draftCrop: DEFAULT_CAMERA_CROP,
         confirmedSource: { kind: 'local', id: 'cam-a' },
-        liveZoom: 1,
+        liveCrop: DEFAULT_CAMERA_CROP,
       }),
     ).toBe(true)
   })
 
-  it('is clean when device and zoom match', () => {
+  it('is clean when device and crop match', () => {
     expect(
       isCameraDraftDirty({
         pendingDeviceId: 'cam-a',
-        draftZoom: 1,
+        draftCrop: DEFAULT_CAMERA_CROP,
         confirmedSource: { kind: 'local', id: 'cam-a' },
-        liveZoom: 1,
+        liveCrop: DEFAULT_CAMERA_CROP,
       }),
     ).toBe(false)
   })

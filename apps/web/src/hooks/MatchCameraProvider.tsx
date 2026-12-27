@@ -1,19 +1,29 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
+import {
+  CameraWatchErrorKind,
+  cameraPermissionDeniedMessage,
+  cameraPublisherStreamLimitMessage,
+  cameraTrackUnavailableMessage,
+  cameraUnavailableMessage,
+  cameraWatchErrorFromEndReason,
+  cameraWatchErrorFromStartFailure,
+} from '../lib/camera/cameraErrorCopy'
 import { CameraStreamStatus } from '../lib/camera/cameraPrivacyNotice'
 import { CameraEndReason, CameraMessageKind } from '../lib/camera/cameraProtocol'
 import type { IncomingCameraMessage, OutgoingCameraMessage } from '../lib/camera/cameraProtocol'
 import { isCameraDraftDirty, resolvePendingDeviceForConfirmed } from '../lib/camera/cameraDraft'
-import { CAMERA_ZOOM_MIN } from '../lib/camera/cropSquare'
+import { DEFAULT_CAMERA_CROP, clampCameraCrop, clampCameraZoom } from '../lib/camera/cropSquare'
+import type { CameraCrop } from '../lib/camera/cropSquare'
 import { resolveShouldSendOutboundVideo } from '../lib/camera/resolveOutboundVideo'
 import {
   buildExactVideoConstraints,
   CameraDeviceStatus,
   findConfirmedDevice,
-  firstAvailableCameraDeviceId,
   isExactDeviceFailure,
   listVideoInputDevices,
   mapVideoInputsToOptions,
+  resolvePreferredCameraDeviceId,
 } from '../lib/camera/selectExactDevice'
 import type { CameraDeviceOption } from '../lib/camera/selectExactDevice'
 import { useCroppedCameraTrack } from '../lib/camera/useCroppedCameraTrack'
@@ -41,6 +51,11 @@ import {
 } from '../lib/camera/transmitPause'
 import { waitForTrack } from '../lib/camera/waitForTrack'
 import { beginCaptureSession, endCaptureSession } from '../lib/audio/playbackContext'
+import {
+  cropForDevice,
+  loadCameraSettings,
+  persistCameraCrop,
+} from '../lib/storage/cameraSettingsStore'
 import { MatchCameraContext, MatchCameraSourceKind } from './matchCameraContext'
 import type { MatchCameraConfirmedSource, MatchCameraSessionBinding } from './matchCameraContext'
 
@@ -72,10 +87,10 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
   const [localDevices, setLocalDevices] = useState<CameraDeviceOption[]>([])
   const [pendingDeviceId, setPendingDeviceId] = useState<string | null>(null)
   const [confirmedSource, setConfirmedSource] = useState<MatchCameraConfirmedSource | null>(null)
-  /** Zoom currently sent to the opponent (only changes on Apply / Start). */
-  const [liveZoom, setLiveZoom] = useState(CAMERA_ZOOM_MIN)
-  /** Zoom edited in the menu; discarded if the menu closes without Apply. */
-  const [draftZoom, setDraftZoom] = useState(CAMERA_ZOOM_MIN)
+  /** Crop currently sent to the opponent (only changes on Apply / Start). */
+  const [liveCrop, setLiveCrop] = useState<CameraCrop>(DEFAULT_CAMERA_CROP)
+  /** Crop edited in the menu; discarded if the menu closes without Apply. */
+  const [draftCrop, setDraftCrop] = useState<CameraCrop>(DEFAULT_CAMERA_CROP)
   const [privacyNoticeAccepted, setPrivacyNoticeAccepted] = useState(false)
   const privacyNoticeAcceptedRef = useRef(false)
   const markPrivacyNoticeAccepted = useCallback((accepted: boolean) => {
@@ -83,6 +98,12 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
     setPrivacyNoticeAccepted(accepted)
   }, [])
   const [previewError, setPreviewError] = useState<string | null>(null)
+  const [watchError, setWatchError] = useState<CameraWatchErrorKind | null>(null)
+  const watchErrorRef = useRef<CameraWatchErrorKind | null>(null)
+  const updateWatchError = useCallback((kind: CameraWatchErrorKind | null) => {
+    watchErrorRef.current = kind
+    setWatchError(kind)
+  }, [])
   /** Confirmed local capture used for the outbound WebRTC track. */
   const [liveStream, setLiveStream] = useState<MediaStream | null>(null)
   /** Menu-only capture while drafting a different local device. */
@@ -124,9 +145,9 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
 
   const draftDirty = isCameraDraftDirty({
     pendingDeviceId,
-    draftZoom,
+    draftCrop,
     confirmedSource,
-    liveZoom,
+    liveCrop,
   })
 
   const selectingDraftLocal = pendingDeviceId !== null
@@ -144,12 +165,12 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
     (wouldSendWithoutTrack || transmitPaused || (isMenuOpen && draftMatchesLiveLocal))
   const { croppedTrack, previewStream: livePreviewStream } = useCroppedCameraTrack({
     sourceStream: liveStream,
-    zoom: liveZoom,
+    crop: liveCrop,
     active: liveCropActive,
   })
   croppedTrackRef.current = croppedTrack
 
-  // Menu preview crop — may use the live camera with draft zoom, or a draft device.
+  // Menu preview crop — may use the live camera with the draft crop, or a draft device.
   const menuPreviewSource = isMenuOpen
     ? draftMatchesLiveLocal
       ? liveStream
@@ -157,15 +178,16 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
         ? draftPreviewStream
         : null
     : null
-  const { canvasRef, previewStream: menuPreviewStream } = useCroppedCameraTrack({
+  const {
+    canvasRef,
+    previewStream: menuPreviewStream,
+    sourceSize: menuPreviewSourceSize,
+  } = useCroppedCameraTrack({
     sourceStream: menuPreviewSource,
-    zoom: draftZoom,
+    crop: draftCrop,
     active: isMenuOpen && selectingDraftLocal,
   })
-  const previewStream =
-    isMenuOpen && selectingDraftLocal && !draftMatchesLiveLocal
-      ? menuPreviewStream
-      : livePreviewStream
+  const previewStream = isMenuOpen && selectingDraftLocal ? menuPreviewStream : livePreviewStream
 
   const isTransmitting =
     streamStatus === CameraStreamStatus.StreamingLive && confirmedSource !== null
@@ -283,6 +305,12 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
   liveStreamRef.current = liveStream
   const draftPreviewStreamRef = useRef<MediaStream | null>(null)
   draftPreviewStreamRef.current = draftPreviewStream
+  const liveCropRef = useRef(liveCrop)
+  liveCropRef.current = liveCrop
+  const pendingDeviceIdRef = useRef(pendingDeviceId)
+  pendingDeviceIdRef.current = pendingDeviceId
+  const menuPreviewSourceSizeRef = useRef(menuPreviewSourceSize)
+  menuPreviewSourceSizeRef.current = menuPreviewSourceSize
 
   const stopLiveCapture = useCallback(() => {
     stopCapturedStream(liveStreamRef.current)
@@ -301,15 +329,33 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
     stopLiveCapture()
   }, [stopDraftPreview, stopLiveCapture])
 
+  const cropForPendingDevice = useCallback((deviceId: string | null): CameraCrop => {
+    if (deviceId === null) {
+      return DEFAULT_CAMERA_CROP
+    }
+    if (confirmedRef.current?.id === deviceId) {
+      return liveCropRef.current
+    }
+    return cropForDevice(loadCameraSettings(), deviceId)
+  }, [])
+
+  const selectPendingDeviceId = useCallback(
+    (deviceId: string | null) => {
+      setPendingDeviceId(deviceId)
+      setDraftCrop(cropForPendingDevice(deviceId))
+    },
+    [cropForPendingDevice],
+  )
+
   const syncDraftFromLive = useCallback(() => {
     const confirmed = confirmedRef.current
-    setDraftZoom(liveZoom)
+    setDraftCrop(liveCropRef.current)
     setPendingDeviceId(
       resolvePendingDeviceForConfirmed(
         confirmed === null ? null : { kind: confirmed.kind, id: confirmed.id },
       ),
     )
-  }, [liveZoom])
+  }, [])
 
   const discardMenuDraft = useCallback(() => {
     stopDraftPreview()
@@ -343,8 +389,8 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
       setConfirmedSource(null)
       confirmedRef.current = null
       stopLocalCapture()
-      setLiveZoom(CAMERA_ZOOM_MIN)
-      setDraftZoom(CAMERA_ZOOM_MIN)
+      setLiveCrop(DEFAULT_CAMERA_CROP)
+      setDraftCrop(DEFAULT_CAMERA_CROP)
       setStreamStatus(CameraStreamStatus.NotStreaming)
       setPendingDeviceId(null)
       markPrivacyNoticeAccepted(false)
@@ -401,37 +447,46 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
     }
   }, [])
 
-  const refreshDevices = useCallback(async (options?: { requestPermission?: boolean }) => {
-    if (typeof navigator === 'undefined' || navigator.mediaDevices === undefined) {
-      setLocalDevices([])
+  const refreshDevices = useCallback(
+    async (options?: { requestPermission?: boolean }) => {
+      if (typeof navigator === 'undefined' || navigator.mediaDevices === undefined) {
+        setLocalDevices([])
+        return
+      }
+
+      const requestPermission = options?.requestPermission === true
+
+      try {
+        // Only probe getUserMedia when the camera menu is open — never on match load.
+        const devices = requestPermission
+          ? await listVideoInputDevices()
+          : mapVideoInputsToOptions(await navigator.mediaDevices.enumerateDevices())
+        setLocalDevices(devices)
+        if (requestPermission) {
+          if (pendingDeviceIdRef.current === null && confirmedRef.current === null) {
+            selectPendingDeviceId(
+              resolvePreferredCameraDeviceId(devices, loadCameraSettings().preferredDeviceId),
+            )
+          }
+        }
+      } catch (error) {
+        if (error instanceof DOMException && error.name === 'NotAllowedError') {
+          setPreviewError(cameraPermissionDeniedMessage)
+        }
+        if (requestPermission) {
+          setLocalDevices([])
+        }
+      }
+    },
+    [selectPendingDeviceId],
+  )
+
+  useEffect(() => {
+    if (menuPreviewSourceSize === null) {
       return
     }
-
-    const requestPermission = options?.requestPermission === true
-
-    try {
-      // Only probe getUserMedia when the camera menu is open — never on match load.
-      const devices = requestPermission
-        ? await listVideoInputDevices()
-        : mapVideoInputsToOptions(await navigator.mediaDevices.enumerateDevices())
-      setLocalDevices(devices)
-      if (requestPermission) {
-        setPendingDeviceId((current) => {
-          if (current !== null || confirmedRef.current !== null) {
-            return current
-          }
-          return firstAvailableCameraDeviceId(devices)
-        })
-      }
-    } catch (error) {
-      if (error instanceof DOMException && error.name === 'NotAllowedError') {
-        setPreviewError('Camera permission denied')
-      }
-      if (requestPermission) {
-        setLocalDevices([])
-      }
-    }
-  }, [])
+    setDraftCrop((current) => clampCameraCrop(current, menuPreviewSourceSize))
+  }, [menuPreviewSourceSize])
 
   const bindMatchSession = useCallback(
     (session: MatchCameraSessionBinding | null) => {
@@ -445,11 +500,12 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
         setOpponentWantsToWatch(false)
         setOpponentCameraAvailable(false)
         setOpponentTransmitPaused(false)
+        updateWatchError(null)
         closeAllPeers()
         clearConfirmedInternal(false)
       }
     },
-    [clearConfirmedInternal, closeAllPeers, setMenuOpen],
+    [clearConfirmedInternal, closeAllPeers, setMenuOpen, updateWatchError],
   )
 
   const confirmPendingLocal = useCallback(async (): Promise<boolean> => {
@@ -479,7 +535,7 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
       const track = stream.getVideoTracks()[0]
       if (track === undefined) {
         stopCapturedStream(stream)
-        setPreviewError('Camera track unavailable')
+        setPreviewError(cameraTrackUnavailableMessage)
         return false
       }
 
@@ -489,10 +545,12 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
       }
       liveStreamRef.current = stream
       setLiveStream(stream)
-      setLiveZoom(draftZoom)
+      const nextCrop = clampCameraCrop(draftCrop, menuPreviewSourceSizeRef.current)
+      setLiveCrop(nextCrop)
+      persistCameraCrop(pendingDeviceId, nextCrop)
 
       track.addEventListener('ended', () => {
-        setPreviewError('Confirmed camera became unavailable')
+        setPreviewError(cameraUnavailableMessage)
         setLocalDevices((current) =>
           current.map((device) =>
             device.deviceId === pendingDeviceId
@@ -520,7 +578,7 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
       return true
     } catch (error) {
       if (isExactDeviceFailure(error)) {
-        setPreviewError('That camera is unavailable. Choose and confirm another camera.')
+        setPreviewError(cameraUnavailableMessage)
         setLocalDevices((current) =>
           current.map((device) =>
             device.deviceId === pendingDeviceId
@@ -532,7 +590,7 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
       }
 
       if (error instanceof DOMException && error.name === 'NotAllowedError') {
-        setPreviewError('Camera permission denied')
+        setPreviewError(cameraPermissionDeniedMessage)
         return false
       }
 
@@ -541,7 +599,7 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
     }
   }, [
     clearConfirmedInternal,
-    draftZoom,
+    draftCrop,
     openExactDevice,
     pendingDeviceId,
     refreshDevices,
@@ -554,13 +612,15 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
     }
 
     if (confirmedSource !== null && pendingDeviceId === confirmedSource.id) {
-      setLiveZoom(draftZoom)
+      const nextCrop = clampCameraCrop(draftCrop, menuPreviewSourceSizeRef.current)
+      setLiveCrop(nextCrop)
+      persistCameraCrop(pendingDeviceId, nextCrop)
       stopDraftPreview()
       return
     }
 
     await confirmPendingLocal()
-  }, [confirmPendingLocal, confirmedSource, draftZoom, pendingDeviceId, stopDraftPreview])
+  }, [confirmPendingLocal, confirmedSource, draftCrop, pendingDeviceId, stopDraftPreview])
 
   const clearConfirmed = useCallback(() => {
     clearConfirmedInternal(true)
@@ -627,10 +687,10 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
         })),
       })
       setOpponentRemoteStream(stream)
-      setPreviewError(null)
+      updateWatchError(null)
       return true
     },
-    [],
+    [updateWatchError],
   )
 
   const wirePeerConnection = useCallback(
@@ -671,7 +731,7 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
             streams: event.streams.length,
           })
           setOpponentRemoteStream(stream ?? new MediaStream([event.track]))
-          setPreviewError(null)
+          updateWatchError(null)
         }
 
         connection.onconnectionstatechange = () => {
@@ -682,7 +742,7 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
           }
           if (state === 'disconnected') {
             setOpponentRemoteStream(null)
-            setPreviewError('Camera connection interrupted')
+            updateWatchError(CameraWatchErrorKind.ConnectionInterrupted)
             if (!viewerIceRestartAttemptedRef.current) {
               viewerIceRestartAttemptedRef.current = true
               try {
@@ -695,10 +755,7 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
           }
           if (state === 'failed') {
             logCameraWebRtc('viewer-peer-failed', { remoteUserId })
-            setPreviewError('Camera connection failed')
-            setOpponentCameraAvailable(false)
-            setWatchingOpponent(false)
-            watchingRef.current = false
+            updateWatchError(CameraWatchErrorKind.ConnectionFailed)
             serverWatchingRef.current = false
             closeViewerPeerRef.current()
           }
@@ -715,7 +772,7 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
           }
           if (connection.iceConnectionState === 'failed') {
             setOpponentRemoteStream(null)
-            setPreviewError('ICE failed while connecting the camera stream.')
+            updateWatchError(CameraWatchErrorKind.RelayFailed)
             if (!viewerIceRestartAttemptedRef.current) {
               viewerIceRestartAttemptedRef.current = true
               try {
@@ -771,7 +828,7 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
         }
       }
     },
-    [adoptOpponentRemoteStream, publishPeerStatus, sendCamera],
+    [adoptOpponentRemoteStream, publishPeerStatus, sendCamera, updateWatchError],
   )
 
   const startWatchingAsViewer = useCallback(async () => {
@@ -782,6 +839,7 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
 
     const watcherUserId = session.currentUserId
     closeViewerPeer()
+    updateWatchError(null)
     try {
       const iceServers = await ensureIceServers()
       const relax = shouldRelaxOpponentIce(iceServers)
@@ -813,7 +871,9 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
           const stuck = 'still have-local-offer after 3s — publisher never answered'
           publishPeerStatus(connection, stuck)
           logCameraWebRtc('answer-timeout', { status: formatPeerConnectionStatus(connection) })
-          setPreviewError('Camera connection timed out waiting for the opponent.')
+          updateWatchError(CameraWatchErrorKind.TimedOut)
+          serverWatchingRef.current = false
+          sendCamera({ kind: CameraMessageKind.WatchStop })
           closeViewerPeer()
         }
       }, 3000)
@@ -821,19 +881,24 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
       logCameraWebRtc('viewer-start-failed', {
         message: error instanceof Error ? error.message : String(error),
       })
-      setPreviewError(error instanceof Error ? error.message : 'Unable to start camera watch')
-      setWatchingOpponent(false)
-      watchingRef.current = false
+      updateWatchError(cameraWatchErrorFromStartFailure(error))
       serverWatchingRef.current = false
       closeViewerPeer()
     }
-  }, [closeViewerPeer, ensureIceServers, publishPeerStatus, sendCamera, wirePeerConnection])
+  }, [
+    closeViewerPeer,
+    ensureIceServers,
+    publishPeerStatus,
+    sendCamera,
+    updateWatchError,
+    wirePeerConnection,
+  ])
 
   const setWatchingOpponentPreference = useCallback(
     (watching: boolean) => {
       setWatchingOpponent(watching)
       watchingRef.current = watching
-      setPreviewError(null)
+      updateWatchError(null)
       if (watching) {
         serverWatchingRef.current = true
         sendCamera({ kind: CameraMessageKind.WatchStart })
@@ -844,8 +909,21 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
         closeViewerPeer()
       }
     },
-    [closeViewerPeer, sendCamera, startWatchingAsViewer],
+    [closeViewerPeer, sendCamera, updateWatchError, startWatchingAsViewer],
   )
+
+  const refreshOpponentCameraConnection = useCallback(() => {
+    if (!watchingRef.current) {
+      return
+    }
+
+    updateWatchError(null)
+    setOpponentRemoteStream(null)
+    clearIceServerCache()
+    serverWatchingRef.current = true
+    sendCamera({ kind: CameraMessageKind.WatchStart })
+    void startWatchingAsViewer()
+  }, [clearIceServerCache, sendCamera, updateWatchError, startWatchingAsViewer])
 
   startWatchingAsViewerRef.current = startWatchingAsViewer
   closeViewerPeerRef.current = closeViewerPeer
@@ -880,11 +958,11 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
           return
         }
         if (isExactDeviceFailure(error)) {
-          setPreviewError('That camera is unavailable')
+          setPreviewError(cameraUnavailableMessage)
           return
         }
         if (error instanceof DOMException && error.name === 'NotAllowedError') {
-          setPreviewError('Camera permission denied')
+          setPreviewError(cameraPermissionDeniedMessage)
           return
         }
         setPreviewError(error instanceof Error ? error.message : 'Unable to open camera')
@@ -1028,7 +1106,12 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
               cameraId: confirmed.id,
             })
           }
-          if (watchingRef.current && opponentEntry !== undefined && !serverWatchingRef.current) {
+          if (
+            watchingRef.current &&
+            opponentEntry !== undefined &&
+            !serverWatchingRef.current &&
+            watchErrorRef.current === null
+          ) {
             serverWatchingRef.current = true
             sendCamera({ kind: CameraMessageKind.WatchStart })
             void startWatchingAsViewerRef.current()
@@ -1189,14 +1272,16 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
             setOpponentWantsToWatch(false)
             setOpponentCameraAvailable(false)
             if (incoming.reason === CameraEndReason.StreamLimit) {
-              setPreviewError('Camera stopped after the time limit')
+              setPreviewError(cameraPublisherStreamLimitMessage)
             }
           } else if (incoming.userId === bindingRef.current?.opponentUserId) {
             setOpponentCameraAvailable(false)
             setOpponentTransmitPaused(false)
-            setWatchingOpponent(false)
-            watchingRef.current = false
+            setOpponentRemoteStream(null)
             serverWatchingRef.current = false
+            if (watchingRef.current) {
+              updateWatchError(cameraWatchErrorFromEndReason(incoming.reason))
+            }
             closeViewerPeer()
             closePublisherPeer()
           }
@@ -1243,6 +1328,7 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
     queueIce,
     readOutboundGate,
     sendCamera,
+    updateWatchError,
     syncPublisherOutbound,
     wirePeerConnection,
   ])
@@ -1283,7 +1369,11 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
     clearIceServerCache()
     void syncPublisherOutbound(null)
     closeAllPeers()
-  }, [binding, clearIceServerCache, closeAllPeers, syncPublisherOutbound])
+    if (watchingRef.current) {
+      setOpponentRemoteStream(null)
+      updateWatchError(CameraWatchErrorKind.MatchSocketLost)
+    }
+  }, [binding, clearIceServerCache, closeAllPeers, updateWatchError, syncPublisherOutbound])
 
   const value = useMemo(
     () => ({
@@ -1292,7 +1382,7 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
       setMenuOpen,
       localDevices,
       pendingDeviceId,
-      setPendingDeviceId,
+      setPendingDeviceId: selectPendingDeviceId,
       confirmedSource,
       confirmPendingLocal,
       applyCameraDraft,
@@ -1302,14 +1392,28 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
       opponentTransmitPaused,
       livePreviewStream,
       draftDirty,
-      zoom: draftZoom,
-      setZoom: setDraftZoom,
+      zoom: draftCrop.zoom,
+      setZoom: (zoom: number) => {
+        setDraftCrop((current) =>
+          clampCameraCrop(
+            { ...current, zoom: clampCameraZoom(zoom) },
+            menuPreviewSourceSizeRef.current,
+          ),
+        )
+      },
+      crop: draftCrop,
+      setCrop: (crop: CameraCrop) => {
+        setDraftCrop(clampCameraCrop(crop, menuPreviewSourceSizeRef.current))
+      },
+      previewSourceSize: menuPreviewSourceSize,
       streamStatus,
       isTransmitting,
       canvasRef,
       previewStream,
       croppedTrack,
       previewError,
+      watchError,
+      refreshOpponentCameraConnection,
       privacyNoticeAccepted,
       setPrivacyNoticeAccepted: markPrivacyNoticeAccepted,
       refreshDevices,
@@ -1325,6 +1429,7 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
       setMenuOpen,
       localDevices,
       pendingDeviceId,
+      selectPendingDeviceId,
       confirmedSource,
       confirmPendingLocal,
       applyCameraDraft,
@@ -1334,13 +1439,16 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
       opponentTransmitPaused,
       livePreviewStream,
       draftDirty,
-      draftZoom,
+      draftCrop,
+      menuPreviewSourceSize,
       streamStatus,
       isTransmitting,
       canvasRef,
       previewStream,
       croppedTrack,
       previewError,
+      watchError,
+      refreshOpponentCameraConnection,
       privacyNoticeAccepted,
       markPrivacyNoticeAccepted,
       refreshDevices,

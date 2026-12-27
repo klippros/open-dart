@@ -29,7 +29,7 @@ const collect = (socket: WebSocket): Inbox => {
 
 const settle = async (): Promise<void> => {
   await new Promise<void>((resolve) => {
-    setTimeout(resolve, 80)
+    setTimeout(resolve, 200)
   })
 }
 
@@ -169,9 +169,8 @@ describe('camera signaling', () => {
         sdp: 'v=0',
       }),
     )
-    await settle()
+    await waitFor(async () => bobInbox.messages.some((message) => message.type === 'error'))
 
-    expect(bobInbox.messages.some((message) => message.type === 'error')).toBe(true)
     expect(ofKind(bobInbox, CameraMessageKind.WebrtcOffer)).toHaveLength(0)
   })
 
@@ -190,9 +189,8 @@ describe('camera signaling', () => {
         sdp: 'v=0',
       }),
     )
-    await settle()
+    await waitFor(async () => bobInbox.messages.some((message) => message.type === 'error'))
 
-    expect(bobInbox.messages.some((message) => message.type === 'error')).toBe(true)
     expect(ofKind(aliceInbox, CameraMessageKind.WebrtcOffer)).toHaveLength(0)
   })
 
@@ -231,13 +229,16 @@ describe('camera signaling', () => {
     const bobInbox = collect(bob)
 
     alice.send(camera(CameraMessageKind.AnnounceConfirmed, { cameraId: 'cam-a' }))
-    await settle()
+    await waitForConfirmedCamera(stub, creatorUserId, 'cam-a')
     expect(ofKind(bobInbox, CameraMessageKind.Presence).length).toBeGreaterThan(0)
     bobInbox.messages.length = 0
 
     alice.close(1000, 'bye')
-    await settle()
-    await settle()
+    await waitFor(async () =>
+      (await cameraTables(stub)).cameras.some(
+        (row) => row.user_id === creatorUserId && row.confirmed_camera_id === null,
+      ),
+    )
 
     expect(ofKind(bobInbox, CameraMessageKind.CameraEnded).length).toBeGreaterThan(0)
     const presence = ofKind(bobInbox, CameraMessageKind.Presence).at(-1)
@@ -245,6 +246,59 @@ describe('camera signaling', () => {
     expect((await cameraTables(stub)).cameras).toContainEqual(
       expect.objectContaining({ user_id: creatorUserId, confirmed_camera_id: null }),
     )
+  })
+
+  it('closing the publishing socket clears camera while another player socket stays open', async () => {
+    const { stub } = await startActiveMatch()
+    const aliceCamera = await openMatchSocket(stub, creatorUserId)
+    const aliceScore = await openMatchSocket(stub, creatorUserId)
+    const bob = await openMatchSocket(stub, otherUserId)
+    const bobInbox = collect(bob)
+
+    aliceCamera.send(camera(CameraMessageKind.AnnounceConfirmed, { cameraId: 'cam-a' }))
+    await waitForConfirmedCamera(stub, creatorUserId, 'cam-a')
+    bobInbox.messages.length = 0
+
+    aliceCamera.close(1000, 'camera tab left')
+    await waitFor(async () =>
+      (await cameraTables(stub)).cameras.some(
+        (row) => row.user_id === creatorUserId && row.confirmed_camera_id === null,
+      ),
+    )
+
+    expect(ofKind(bobInbox, CameraMessageKind.CameraEnded).length).toBeGreaterThan(0)
+    expect((await cameraTables(stub)).cameras).toContainEqual(
+      expect.objectContaining({ user_id: creatorUserId, confirmed_camera_id: null }),
+    )
+
+    const state = await stub.applyCommand(creatorUserId, { name: MatchCommandName.GetState })
+    expect(state.state?.players.find((player) => player.userId === creatorUserId)?.connected).toBe(
+      true,
+    )
+
+    aliceScore.close(1000, 'done')
+    bob.close(1000, 'done')
+  })
+
+  it('closing a non-publishing player socket leaves the camera announced', async () => {
+    const { stub } = await startActiveMatch()
+    const aliceCamera = await openMatchSocket(stub, creatorUserId)
+    const aliceScore = await openMatchSocket(stub, creatorUserId)
+    const bob = await openMatchSocket(stub, otherUserId)
+
+    aliceCamera.send(camera(CameraMessageKind.AnnounceConfirmed, { cameraId: 'cam-a' }))
+    await waitForConfirmedCamera(stub, creatorUserId, 'cam-a')
+
+    aliceScore.close(1000, 'score tab left')
+    await settle()
+    await settle()
+
+    expect((await cameraTables(stub)).cameras).toContainEqual(
+      expect.objectContaining({ user_id: creatorUserId, confirmed_camera_id: 'cam-a' }),
+    )
+
+    aliceCamera.close(1000, 'done')
+    bob.close(1000, 'done')
   })
 
   it('viewer player disconnect stops watching for the publisher', async () => {
@@ -260,8 +314,7 @@ describe('camera signaling', () => {
     aliceInbox.messages.length = 0
 
     bob.close(1000, 'bye')
-    await settle()
-    await settle()
+    await waitForViewerWatching(stub, otherUserId, false)
 
     expect(ofKind(aliceInbox, CameraMessageKind.WatchStop).length).toBeGreaterThan(0)
     expect((await cameraTables(stub)).cameras).toContainEqual(
@@ -387,7 +440,7 @@ describe('turn credentials', () => {
     expect(JSON.parse(mintBody as string)).toEqual({ ttl: 900 })
   })
 
-  it('rate limits after six mints in ten minutes', async () => {
+  it('rate limits after twenty mints in ten minutes', async () => {
     const { matchId, stub } = await startActiveMatch()
     const alice = await openMatchSocket(stub, creatorUserId)
     alice.send(camera(CameraMessageKind.AnnounceConfirmed, { cameraId: 'cam-a' }))
@@ -406,7 +459,7 @@ describe('turn credentials', () => {
     vi.stubGlobal('fetch', fetchSpy)
 
     const auth = { Authorization: `Bearer ${await signAccessToken(creatorUserId)}` }
-    for (let index = 0; index < 6; index += 1) {
+    for (let index = 0; index < 20; index += 1) {
       const response = await exports.default.fetch(turnUrl(matchId), {
         method: 'POST',
         headers: auth,

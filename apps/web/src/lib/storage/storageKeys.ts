@@ -5,4 +5,5 @@ export enum StorageKey {
   SyncQueue = 'sync-queue',
   SyncDeleteQueue = 'sync-delete-queue',
   LastSyncAt = 'last-sync-at',
+  CameraSettings = 'camera-settings',
 }

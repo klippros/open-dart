@@ -5,7 +5,7 @@ import { listConfirmedCameras, readTransmitMsTotal } from './camera'
 
 export const TURN_MINT_WINDOW_MS = 10 * 60 * 1000
 
-export const TURN_MINT_MAX_PER_WINDOW = 6
+export const TURN_MINT_MAX_PER_WINDOW = 20
 
 /** Re-mint over the socket when older than half the credential TTL. */
 export const turnMintPushMinAgeMs = (): number => (TURN_CREDENTIAL_TTL_SECONDS * 1000) / 2

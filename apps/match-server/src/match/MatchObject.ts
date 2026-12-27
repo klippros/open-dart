@@ -562,6 +562,14 @@ export class MatchObject extends DurableObject<Env> {
         (openSocket) => openSocket !== socket && readSocketUserId(openSocket) === userId,
       )
       this.setPlayerConnected(userId, stillConnected)
+      // The publishing tab can leave while a scoring tab for the same user stays
+      // connected. Clear that camera even though the player is still present.
+      if (
+        identity.cameraId !== null &&
+        readConfirmedCameraId(this.ctx.storage.sql, userId) !== null
+      ) {
+        this.clearConfirmedAndNotify(userId, CameraEndReason.CameraDisconnected)
+      }
       if (!stillConnected) {
         this.handlePlayerSocketDisconnected(userId)
       }
@@ -974,9 +982,28 @@ export class MatchObject extends DurableObject<Env> {
     this.scheduleCameraLimitDeadline()
   }
 
+  private markCameraPublisherSocket(
+    publisherSocket: WebSocket | null,
+    userId: string,
+    cameraId: string | null,
+  ): void {
+    for (const peer of this.socketsForUser(userId, SocketRole.Player)) {
+      const identity = readSocketIdentity(peer)
+      if (identity === null) {
+        continue
+      }
+      peer.serializeAttachment({
+        role: identity.role,
+        userId: identity.userId,
+        cameraId: publisherSocket !== null && peer === publisherSocket ? cameraId : null,
+      })
+    }
+  }
+
   private clearConfirmedAndNotify(userId: string, reason: CameraEndReason): void {
     const sql = this.ctx.storage.sql
     const opponentId = this.opponentUserId(userId)
+    this.markCameraPublisherSocket(null, userId, null)
     clearConfirmedCamera(sql, userId, Date.now())
     void this.revokeAndClearTurnForUser(userId)
 
@@ -1062,6 +1089,7 @@ export class MatchObject extends DurableObject<Env> {
           return
         }
         this.scheduleCameraLimitDeadline()
+        this.markCameraPublisherSocket(socket, userId, message.cameraId)
         this.sendPresence(this.playerSockets())
         return
       }

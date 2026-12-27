@@ -2,9 +2,13 @@ import { Button } from '@chakra-ui/react'
 
 export interface ViewOpponentCameraButtonProps {
   onView: () => void
+  label?: string
 }
 
-export const ViewOpponentCameraButton = ({ onView }: ViewOpponentCameraButtonProps) => (
+export const ViewOpponentCameraButton = ({
+  onView,
+  label = 'Watch camera',
+}: ViewOpponentCameraButtonProps) => (
   <Button
     size="lg"
     variant="solid"
@@ -17,6 +21,6 @@ export const ViewOpponentCameraButton = ({ onView }: ViewOpponentCameraButtonPro
     shadow="lg"
     onClick={onView}
   >
-    Watch camera
+    {label}
   </Button>
 )

@@ -4,6 +4,7 @@ import {
   buildExactVideoConstraints,
   findConfirmedDevice,
   firstAvailableCameraDeviceId,
+  resolvePreferredCameraDeviceId,
   isExactDeviceFailure,
   listVideoInputDevices,
   mapVideoInputsToOptions,
@@ -89,6 +90,29 @@ describe('firstAvailableCameraDeviceId', () => {
         },
       ]),
     ).toBeNull()
+  })
+})
+
+describe('resolvePreferredCameraDeviceId', () => {
+  const devices = [
+    {
+      deviceId: 'cam-a',
+      label: 'A',
+      status: CameraDeviceStatus.Available,
+    },
+    {
+      deviceId: 'cam-b',
+      label: 'B',
+      status: CameraDeviceStatus.Available,
+    },
+  ]
+
+  it('returns the preferred camera when it is still available', () => {
+    expect(resolvePreferredCameraDeviceId(devices, 'cam-b')).toBe('cam-b')
+  })
+
+  it('falls back to the first available camera without inventing a device', () => {
+    expect(resolvePreferredCameraDeviceId(devices, 'cam-missing')).toBe('cam-a')
   })
 })
 

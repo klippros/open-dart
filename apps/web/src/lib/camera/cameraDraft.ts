@@ -1,3 +1,6 @@
+import { cameraCropsEqual } from './cropSquare'
+import type { CameraCrop } from './cropSquare'
+
 export interface CameraDraftConfirmedSource {
   kind: 'local'
   id: string
@@ -5,23 +8,23 @@ export interface CameraDraftConfirmedSource {
 
 export interface CameraDraftComparison {
   pendingDeviceId: string | null
-  draftZoom: number
+  draftCrop: CameraCrop
   confirmedSource: CameraDraftConfirmedSource | null
-  liveZoom: number
+  liveCrop: CameraCrop
 }
 
-/** True when menu drafts differ from the live confirmed camera/zoom. */
+/** True when menu drafts differ from the live confirmed camera/crop. */
 export const isCameraDraftDirty = ({
   pendingDeviceId,
-  draftZoom,
+  draftCrop,
   confirmedSource,
-  liveZoom,
+  liveCrop,
 }: CameraDraftComparison): boolean => {
   if (confirmedSource === null) {
     return false
   }
 
-  if (Math.abs(draftZoom - liveZoom) > 0.001) {
+  if (!cameraCropsEqual(draftCrop, liveCrop)) {
     return true
   }
 

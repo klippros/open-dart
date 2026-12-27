@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { applyDismissedInProgressMatch } from './inProgressOnlineMatchDismiss'
-import { MatchStatus } from '../lib/matchServer/types'
+import { MatchStatus, PlayMode } from '../lib/matchServer/types'
 import type { InProgressOnlineMatchRow } from '../lib/matchServer/types'
 
 const waiting = (id: string): InProgressOnlineMatchRow => ({
   id,
   status: MatchStatus.Waiting,
+  play_mode: PlayMode.Synchronous,
   mode: 'x01',
   legs_to_win: 1,
   invite_token: 'invite-1',

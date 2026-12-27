@@ -1,7 +1,9 @@
 import { createContext, useContext } from 'react'
 import type { RefObject } from 'react'
+import type { CameraWatchErrorKind } from '../lib/camera/cameraErrorCopy'
 import type { CameraStreamStatus } from '../lib/camera/cameraPrivacyNotice'
 import type { IncomingCameraMessage, OutgoingCameraMessage } from '../lib/camera/cameraProtocol'
+import type { CameraCrop, CropSquareSource } from '../lib/camera/cropSquare'
 import type { CameraDeviceOption } from '../lib/camera/selectExactDevice'
 
 export enum MatchCameraSourceKind {
@@ -25,7 +27,7 @@ export interface MatchCameraContextValue {
   setPendingDeviceId: (deviceId: string | null) => void
   confirmedSource: MatchCameraConfirmedSource | null
   confirmPendingLocal: () => Promise<boolean>
-  /** Promote menu drafts (device/zoom) to the live outbound stream. */
+  /** Promote menu drafts (device/crop) to the live outbound stream. */
   applyCameraDraft: () => Promise<void>
   clearConfirmed: () => void
   /** True after continuous outbound hits the inactivity pause; Awaken or next turn resumes. */
@@ -35,11 +37,16 @@ export interface MatchCameraContextValue {
   opponentTransmitPaused: boolean
   /** Live cropped preview of the local outbound feed (also used while transmit-paused). */
   livePreviewStream: MediaStream | null
-  /** True when menu device/zoom drafts differ from the live confirmed settings. */
+  /** True when menu device/crop drafts differ from the live confirmed settings. */
   draftDirty: boolean
   /** Draft zoom edited in the menu (not sent until Apply / Start). */
   zoom: number
   setZoom: (zoom: number) => void
+  /** Draft crop edited in the menu (not sent until Apply / Start). */
+  crop: CameraCrop
+  setCrop: (crop: CameraCrop) => void
+  /** Raw camera frame size for the current menu preview source. */
+  previewSourceSize: CropSquareSource | null
   streamStatus: CameraStreamStatus
   /** True while frames are actually leaving this match toward the opponent. */
   isTransmitting: boolean
@@ -47,6 +54,10 @@ export interface MatchCameraContextValue {
   previewStream: MediaStream | null
   croppedTrack: MediaStreamTrack | null
   previewError: string | null
+  /** Why the opponent camera watch stopped, if it failed while watching. */
+  watchError: CameraWatchErrorKind | null
+  /** Retry the opponent camera connection after a watch error. */
+  refreshOpponentCameraConnection: () => void
   privacyNoticeAccepted: boolean
   setPrivacyNoticeAccepted: (accepted: boolean) => void
   /** Pass `requestPermission: true` only when the camera menu is open. */

@@ -8,6 +8,10 @@ import { supportsVisitScoreInput } from '@open-dart/game/game/gameModeDefinition
 import { GameModeId } from '@open-dart/game/types/gameMode'
 import type { Visit } from '@open-dart/game/types/visit'
 import { VisitInputMode } from '@open-dart/game/types/visit'
+import {
+  cameraWatchErrorCanRefresh,
+  cameraWatchErrorMessage,
+} from '../../lib/camera/cameraErrorCopy'
 import type { IncomingCameraMessage, OutgoingCameraMessage } from '../../lib/camera/cameraProtocol'
 import { resolveOnlinePickerRemaining } from '../../lib/camera/resolveOnlinePickerScore'
 import { ContentContainer } from '../ContentContainer'
@@ -116,7 +120,8 @@ export const OnlineMatchPlayBoard = ({
     setWatchingOpponent,
     opponentRemoteStream,
     opponentTransmitPaused,
-    previewError: cameraPreviewError,
+    watchError: cameraWatchError,
+    refreshOpponentCameraConnection,
   } = useMatchCamera()
   const bindMatchSessionRef = useRef(bindMatchSession)
   bindMatchSessionRef.current = bindMatchSession
@@ -1092,13 +1097,21 @@ export const OnlineMatchPlayBoard = ({
     />
   )
 
-  const showOpponentCamera = !isAsync && !canThrow && watchingOpponent && opponentCameraAvailable
+  const showOpponentCamera =
+    !isAsync &&
+    !canThrow &&
+    watchingOpponent &&
+    (opponentCameraAvailable || cameraWatchError !== null)
 
   const picker = showOpponentCamera ? (
     <OpponentCameraView
       stream={opponentRemoteStream}
-      statusMessage={cameraPreviewError}
+      statusMessage={cameraWatchError === null ? null : cameraWatchErrorMessage(cameraWatchError)}
       inactivityPaused={opponentTransmitPaused}
+      canRefreshConnection={
+        cameraWatchError !== null && cameraWatchErrorCanRefresh(cameraWatchError)
+      }
+      onRefreshConnection={refreshOpponentCameraConnection}
       undoDisabled={undoDisabled}
       onUndo={undo}
       onStopWatching={() => {

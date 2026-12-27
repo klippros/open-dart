@@ -5,13 +5,16 @@ import { useEffect, useRef, useState } from 'react'
 import { undoButtonHeight } from '../../layout'
 import { scoringActionTypeProps } from '../../scoringType'
 import { PressScaleButton } from '../PressScaleButton/PressScaleButton'
+import { ViewOpponentCameraButton } from './ViewOpponentCameraButton'
 
 export interface OpponentCameraViewProps {
   stream: MediaStream | null
-  /** Hard failure text (shown in red). */
+  /** Explains why the live feed stopped. */
   statusMessage?: string | null
   /** Opponent paused outbound after the inactivity timer for this visit. */
   inactivityPaused?: boolean
+  canRefreshConnection?: boolean
+  onRefreshConnection?: () => void
   undoDisabled: boolean
   onUndo: () => void
   onStopWatching: () => void
@@ -22,6 +25,8 @@ export const OpponentCameraView = ({
   stream,
   statusMessage = null,
   inactivityPaused = false,
+  canRefreshConnection = false,
+  onRefreshConnection,
   undoDisabled,
   onUndo,
   onStopWatching,
@@ -85,8 +90,11 @@ export const OpponentCameraView = ({
   }, [stream])
 
   const connecting = stream === null || (!remoteLive && !inactivityPaused)
-  const showStatusOverlay = statusMessage !== null || connecting
+  const showErrorOverlay = statusMessage !== null
+  const showConnectingOverlay = !showErrorOverlay && connecting
   const showInactivityOverlay = inactivityPaused && statusMessage === null && stream !== null
+  const showRefreshButton =
+    showErrorOverlay && canRefreshConnection && onRefreshConnection !== undefined
 
   return (
     <Stack gap={3} h="full" minH={0}>
@@ -123,7 +131,7 @@ export const OpponentCameraView = ({
               filter: showInactivityOverlay ? 'grayscale(1) brightness(0.55)' : undefined,
             }}
           />
-          {showStatusOverlay ? (
+          {showErrorOverlay ? (
             <Box
               position="absolute"
               inset={0}
@@ -132,20 +140,38 @@ export const OpponentCameraView = ({
               justifyContent="center"
               px={4}
               textAlign="center"
-              color={statusMessage !== null ? 'red.300' : 'whiteAlpha.700'}
+              role="status"
+              bg="blackAlpha.750"
+            >
+              <Stack gap={4} align="center" maxW="18rem">
+                <Text fontSize="sm" color="red.300" lineHeight="1.45">
+                  {statusMessage}
+                </Text>
+                {showRefreshButton && onRefreshConnection !== undefined ? (
+                  <ViewOpponentCameraButton
+                    label="Refresh connection"
+                    onView={onRefreshConnection}
+                  />
+                ) : null}
+              </Stack>
+            </Box>
+          ) : null}
+          {showConnectingOverlay ? (
+            <Box
+              position="absolute"
+              inset={0}
+              display="flex"
+              alignItems="center"
+              justifyContent="center"
+              px={4}
+              textAlign="center"
+              color="whiteAlpha.700"
               fontSize="sm"
               pointerEvents="none"
               role="status"
               bg={remoteLive ? undefined : 'blackAlpha.700'}
             >
-              {statusMessage ?? (
-                <Spinner
-                  size="md"
-                  color="whiteAlpha.800"
-                  borderWidth="2px"
-                  aria-label="Connecting"
-                />
-              )}
+              <Spinner size="md" color="whiteAlpha.800" borderWidth="2px" aria-label="Connecting" />
             </Box>
           ) : null}
           {showInactivityOverlay ? (
