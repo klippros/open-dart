@@ -7,48 +7,36 @@ import { shouldAcceptPadClick } from '../lib/input/shouldAcceptPadClick'
  */
 export const usePadClickGuard = () => {
   const pointerDownRef = useRef(false)
-  const disarmTimeoutRef = useRef<number | null>(null)
-
-  const clearDisarmTimeout = () => {
-    if (disarmTimeoutRef.current === null) {
-      return
-    }
-
-    window.clearTimeout(disarmTimeoutRef.current)
-    disarmTimeoutRef.current = null
-  }
 
   const disarm = () => {
-    clearDisarmTimeout()
     pointerDownRef.current = false
   }
 
   const finishPointer = () => {
-    clearDisarmTimeout()
-    // Click fires in the same turn as pointer up. If a swipe or cancelled
-    // gesture never produces a click, drop the armed flag before the next visit.
-    disarmTimeoutRef.current = window.setTimeout(() => {
-      disarmTimeoutRef.current = null
-      pointerDownRef.current = false
-    }, 0)
+    // Touch clicks arrive in a later task after pointer up. Stay armed until
+    // that click, a cancel, or the next pointer down.
   }
 
   useEffect(() => {
-    const handlePointerEnd = () => {
-      if (!pointerDownRef.current) {
-        return
+    const handlePointerDown = () => {
+      // A later leftover click must not ride an earlier gesture that never
+      // produced a click. Capture runs before the control's pointer down, so
+      // the matching tap can still re-arm afterwards.
+      if (pointerDownRef.current) {
+        disarm()
       }
-
-      finishPointer()
     }
 
-    window.addEventListener('pointerup', handlePointerEnd)
-    window.addEventListener('pointercancel', handlePointerEnd)
+    const handlePointerCancel = () => {
+      disarm()
+    }
+
+    window.addEventListener('pointerdown', handlePointerDown, true)
+    window.addEventListener('pointercancel', handlePointerCancel)
 
     return () => {
-      window.removeEventListener('pointerup', handlePointerEnd)
-      window.removeEventListener('pointercancel', handlePointerEnd)
-      clearDisarmTimeout()
+      window.removeEventListener('pointerdown', handlePointerDown, true)
+      window.removeEventListener('pointercancel', handlePointerCancel)
     }
   }, [])
 
@@ -58,7 +46,6 @@ export const usePadClickGuard = () => {
         return
       }
 
-      clearDisarmTimeout()
       pointerDownRef.current = true
     },
     cancelPointer: disarm,

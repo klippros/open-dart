@@ -88,6 +88,28 @@ describe('usePadClickGuard', () => {
     pad.unmount()
   })
 
+  it('accepts a click that arrives after pointer up', async () => {
+    const pad = renderPad()
+
+    act(() => {
+      pad.button.dispatchEvent(pointer('pointerdown'))
+      pad.button.dispatchEvent(pointer('pointerup'))
+    })
+
+    await act(async () => {
+      await new Promise((resolve) => {
+        window.setTimeout(resolve, 0)
+      })
+    })
+
+    act(() => {
+      pad.button.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }))
+    })
+
+    expect(pad.scores()).toBe(1)
+    pad.unmount()
+  })
+
   it('ignores a leftover click with no pointer down on the control', () => {
     const pad = renderPad()
 
@@ -110,21 +132,13 @@ describe('usePadClickGuard', () => {
     pad.unmount()
   })
 
-  it('does not keep a finished swipe armed for a later leftover click', async () => {
+  it('does not keep a finished gesture armed after a new pointer down', () => {
     const pad = renderPad()
 
     act(() => {
       pad.button.dispatchEvent(pointer('pointerdown'))
       window.dispatchEvent(pointer('pointerup'))
-    })
-
-    await act(async () => {
-      await new Promise((resolve) => {
-        window.setTimeout(resolve, 0)
-      })
-    })
-
-    act(() => {
+      window.dispatchEvent(pointer('pointerdown'))
       pad.button.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }))
     })
 
