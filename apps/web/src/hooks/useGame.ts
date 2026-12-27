@@ -9,7 +9,7 @@ import { clearActiveSnapshot } from '../lib/storage/gameStore'
 import { getResumableSnapshot, persistControllerState } from '../lib/storage/visitPersistence'
 import type { ActiveGameSnapshot } from '@open-dart/game/types/activeGameSnapshot'
 import type { DartThrow } from '@open-dart/game/types/dart'
-import type { Visit } from '@open-dart/game/types/visit'
+import { notifyAfterVisitCommit } from '../lib/scoreCaller/notifyAfterVisitCommit'
 import { useUiSounds } from './useUiSounds'
 import type { ScoreCallerCallbacks } from './useVisitScoreCaller'
 
@@ -39,29 +39,6 @@ const emitInputFlash = (
 
   if (label !== null) {
     onInputFlash(label)
-  }
-}
-
-const notifyAfterVisitCommit = (
-  current: AppGameController,
-  next: AppGameController,
-  visit: Visit,
-  callbacks: ScoreCallerCallbacks,
-): void => {
-  callbacks.onVisitCommitted?.(visit, next)
-
-  const legAdvanced =
-    next.session.matchProgress?.currentLeg !== current.session.matchProgress?.currentLeg
-
-  if (legAdvanced) {
-    callbacks.onLegStarted?.(next)
-    return
-  }
-
-  const turnAdvanced = next.turnIndex !== current.turnIndex
-
-  if (turnAdvanced) {
-    callbacks.onTurnStarted?.(next)
   }
 }
 

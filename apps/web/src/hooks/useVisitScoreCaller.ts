@@ -5,41 +5,34 @@ import type { GameModeId } from '@open-dart/game/types/gameMode'
 import {
   announceCalloutOnce,
   clearAnnouncedCallouts,
-  legRequireCalloutKey,
-  legStartCalloutKey,
   visitEndCalloutKey,
 } from '../lib/scoreCaller/announceCallout'
+import { announceLegStartCallout } from '../lib/scoreCaller/announceLegStartCallout'
 import {
   announceVisitStartCallout,
   isSoloPracticeSession,
 } from '../lib/scoreCaller/announceVisitStartCallout'
-import { buildLegStartCallout } from '../lib/scoreCaller/buildLegStartCallout'
 import {
   buildVisitEndCallout,
   createVisitEndCalloutContext,
 } from '../lib/scoreCaller/buildVisitEndCallout'
-import { buildVisitStartCallout } from '../lib/scoreCaller/buildVisitStartCallout'
 import { cancelCallouts } from '../lib/scoreCaller/speakCallout'
-import type { Visit } from '@open-dart/game/types/visit'
+import type { ScoreCallerCallbacks } from '../lib/scoreCaller/notifyAfterVisitCommit'
 import { useSettings } from './settingsContext'
 
-export interface ScoreCallerCallbacks {
-  onVisitCommitted?: (visit: Visit, controller: AppGameController) => void
-  onTurnStarted?: (controller: AppGameController) => void
-  onLegStarted?: (controller: AppGameController) => void
-  onUndo?: (sessionId: string) => void
+export type { ScoreCallerCallbacks }
+
+export interface VisitScoreCallerOptions {
+  /** When set, "You require" is spoken only for this player's turn. */
+  requireForPlayerId?: string
 }
 
-const announceLegStart = (controller: AppGameController): void => {
-  const sessionId = controller.session.id
-  const leg = controller.session.matchProgress?.currentLeg ?? 1
-
-  announceCalloutOnce(legStartCalloutKey(sessionId, leg), buildLegStartCallout(controller))
-  announceCalloutOnce(legRequireCalloutKey(sessionId, leg), buildVisitStartCallout(controller))
-}
-
-export const useVisitScoreCaller = (mode: GameModeId): ScoreCallerCallbacks => {
+export const useVisitScoreCaller = (
+  mode: GameModeId,
+  options: VisitScoreCallerOptions = {},
+): ScoreCallerCallbacks => {
   const { scoreCallerEnabled } = useSettings()
+  const { requireForPlayerId } = options
 
   const handleUndo = useCallback((sessionId: string) => {
     cancelCallouts()
@@ -56,6 +49,9 @@ export const useVisitScoreCaller = (mode: GameModeId): ScoreCallerCallbacks => {
       }
     }
 
+    const shouldAnnounceRequire = (controller: AppGameController): boolean =>
+      requireForPlayerId === undefined || controller.activePlayerId === requireForPlayerId
+
     return {
       onVisitCommitted: (visit, controller) => {
         const endPhrase = buildVisitEndCallout(
@@ -63,17 +59,26 @@ export const useVisitScoreCaller = (mode: GameModeId): ScoreCallerCallbacks => {
           controller.session,
           createVisitEndCalloutContext(controller.session, controller.isComplete),
         )
-        announceCalloutOnce(visitEndCalloutKey(controller.session.id, visit.visitIndex), endPhrase)
+        announceCalloutOnce(
+          visitEndCalloutKey(controller.session.id, visit.visitIndex, visit.playerId),
+          endPhrase,
+        )
 
         if (!controller.isComplete && isSoloPracticeSession(controller.session)) {
           announceVisitStartCallout(controller)
         }
       },
-      onTurnStarted: announceVisitStartCallout,
-      onLegStarted: announceLegStart,
+      onTurnStarted: (controller) => {
+        if (shouldAnnounceRequire(controller)) {
+          announceVisitStartCallout(controller)
+        }
+      },
+      onLegStarted: (controller) => {
+        announceLegStartCallout(controller, { includeRequire: shouldAnnounceRequire(controller) })
+      },
       onUndo: handleUndo,
     }
-  }, [handleUndo, mode, scoreCallerEnabled])
+  }, [handleUndo, mode, requireForPlayerId, scoreCallerEnabled])
 }
 
 export const useScoreCallerInitialLeg = (
@@ -112,7 +117,7 @@ export const useScoreCallerInitialLeg = (
       return
     }
 
-    announceLegStart(controller)
+    announceLegStartCallout(controller)
   }, [
     controller,
     controller.session.id,
