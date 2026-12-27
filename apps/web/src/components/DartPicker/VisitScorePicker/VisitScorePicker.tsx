@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Grid, Input, Stack } from '@chakra-ui/react'
+import { usePadClickGuard } from '../../../hooks/usePadClickGuard'
 import { undoButtonHeight } from '../../../layout'
 import { scorePadTypeProps, scoringActionTypeProps } from '../../../scoringType'
 import { PressScaleButton } from '../../PressScaleButton/PressScaleButton'
@@ -64,6 +65,7 @@ export const VisitScorePicker = ({
   const [value, setValue] = useState('')
   const valueRef = useRef(value)
   valueRef.current = value
+  const { markPointerDown, acceptClick } = usePadClickGuard()
 
   const submitCurrentValue = useCallback(() => {
     if (inputDisabled) {
@@ -170,7 +172,14 @@ export const VisitScorePicker = ({
             minH={0}
             {...scorePadTypeProps}
             disabled={key === 'enter' ? !canSubmit : inputDisabled}
-            onClick={() => {
+            onPointerDown={() => {
+              markPointerDown(key)
+            }}
+            onClick={(event) => {
+              if (!acceptClick(key, event.detail)) {
+                return
+              }
+
               onPadKey(key)
             }}
             {...padKeyProps(key)}
@@ -186,7 +195,16 @@ export const VisitScorePicker = ({
         h={undoButtonHeight}
         {...scoringActionTypeProps}
         disabled={undoDisabled}
-        onClick={onUndo}
+        onPointerDown={() => {
+          markPointerDown('undo')
+        }}
+        onClick={(event) => {
+          if (!acceptClick('undo', event.detail)) {
+            return
+          }
+
+          onUndo()
+        }}
       >
         Undo
       </PressScaleButton>

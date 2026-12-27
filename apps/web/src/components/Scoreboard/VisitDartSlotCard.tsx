@@ -1,4 +1,5 @@
 import { Box, Button, Text } from '@chakra-ui/react'
+import type { MouseEvent, PointerEvent } from 'react'
 import { faArrowRightLong } from '@fortawesome/free-solid-svg-icons'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { PressScaleContent } from '../PressScaleButton/PressScaleContent'
@@ -80,7 +81,8 @@ export interface VisitDartSlotCardProps {
   tone?: VisitDartSlotCardTone
   size?: VisitDartSlotCardSize
   showArrow?: boolean
-  onClick?: () => void
+  onClick?: (event: MouseEvent<HTMLButtonElement>) => void
+  onPointerDown?: (event: PointerEvent<HTMLButtonElement>) => void
   disabled?: boolean
   ariaLabel?: string
 }
@@ -92,6 +94,7 @@ export const VisitDartSlotCard = ({
   size = 'default',
   showArrow = true,
   onClick,
+  onPointerDown,
   disabled = false,
   ariaLabel,
 }: VisitDartSlotCardProps) => {
@@ -154,6 +157,10 @@ export const VisitDartSlotCard = ({
         {...pressTargetProps}
         {...slotStyles}
         {...pointerHandlers}
+        onPointerDown={(event) => {
+          pointerHandlers.onPointerDown(event)
+          onPointerDown?.(event)
+        }}
         _hover={{
           borderColor: toneStyles?.hoverBorderColor ?? 'orange.300',
           bg: toneStyles === null ? 'whiteAlpha.200' : 'transparent',
