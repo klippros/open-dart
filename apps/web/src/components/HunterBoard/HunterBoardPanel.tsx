@@ -88,93 +88,96 @@ export const HunterBoardPanel = ({
   }
 
   const board = (
-    <Box flex="1 1 auto" minW={0} w="full">
-      <svg
-        viewBox={`0 0 ${DARTBOARD_VIEWBOX_SIZE} ${DARTBOARD_VIEWBOX_SIZE}`}
-        width="100%"
-        role="img"
-        aria-label="Hunter board positions"
-      >
-        <defs>
-          <style>
-            {`
-              .${DARTBOARD_TEXT_CLASS} {
-                font-family: ${DARTBOARD_FONT_FAMILY};
-                font-weight: 900;
-              }
-
-              @keyframes hunter-aim-flash {
-                0%, 49% { opacity: 1; }
-                50%, 100% { opacity: 0; }
-              }
-
-              .${AIM_FLASH_ACTIVE_CLASS} {
-                animation: hunter-aim-flash 0.7s steps(1, end) infinite;
-              }
-            `}
-          </style>
-        </defs>
-
-        <g
-          transform={`rotate(${DARTBOARD_SEGMENT_ROTATION}, ${DARTBOARD_CENTER}, ${DARTBOARD_CENTER})`}
+    <Box w="full" display="flex" justifyContent="center">
+      <Box w="min(100%, 25dvh)" maxH="25dvh" aspectRatio={1}>
+        <svg
+          viewBox={`0 0 ${DARTBOARD_VIEWBOX_SIZE} ${DARTBOARD_VIEWBOX_SIZE}`}
+          width="100%"
+          height="100%"
+          role="img"
+          aria-label="Hunter board positions"
         >
+          <defs>
+            <style>
+              {`
+                .${DARTBOARD_TEXT_CLASS} {
+                  font-family: ${DARTBOARD_FONT_FAMILY};
+                  font-weight: 900;
+                }
+
+                @keyframes hunter-aim-flash {
+                  0%, 49% { opacity: 1; }
+                  50%, 100% { opacity: 0; }
+                }
+
+                .${AIM_FLASH_ACTIVE_CLASS} {
+                  animation: hunter-aim-flash 0.7s steps(1, end) infinite;
+                }
+              `}
+            </style>
+          </defs>
+
+          <g
+            transform={`rotate(${DARTBOARD_SEGMENT_ROTATION}, ${DARTBOARD_CENTER}, ${DARTBOARD_CENTER})`}
+          >
+            {DARTBOARD_NUMBERS.map((number, segmentIndex) => {
+              const { start, end } = getSegmentAngles(segmentIndex)
+              const standingColor = standingByNumber.get(number)
+              const aimColor = aimByNumber.get(number)
+              const path = describeRingSegment(
+                DARTBOARD_CENTER,
+                DARTBOARD_CENTER,
+                SEGMENT_INNER_RADIUS,
+                DARTBOARD_OUTER_RADIUS,
+                start,
+                end,
+              )
+              const baseFill = standingColor ?? getBaseSegmentFill(segmentIndex)
+
+              return (
+                <g key={number}>
+                  <path d={path} fill={baseFill} />
+                  {aimColor !== undefined && (
+                    <path
+                      className={AIM_FLASH_ACTIVE_CLASS}
+                      d={path}
+                      fill={aimColor}
+                      fillOpacity={0.45}
+                    />
+                  )}
+                </g>
+              )
+            })}
+          </g>
+
           {DARTBOARD_NUMBERS.map((number, segmentIndex) => {
-            const { start, end } = getSegmentAngles(segmentIndex)
-            const standingColor = standingByNumber.get(number)
-            const aimColor = aimByNumber.get(number)
-            const path = describeRingSegment(
+            const { mid } = getSegmentAngles(segmentIndex)
+            const localPosition = polarToCartesian(
               DARTBOARD_CENTER,
               DARTBOARD_CENTER,
-              SEGMENT_INNER_RADIUS,
-              DARTBOARD_OUTER_RADIUS,
-              start,
-              end,
+              NUMBER_LABEL_RADIUS,
+              mid,
             )
-            const baseFill = standingColor ?? getBaseSegmentFill(segmentIndex)
+            const labelPosition = toBoardWorldPoint(localPosition.x, localPosition.y)
 
             return (
-              <g key={number}>
-                <path d={path} fill={baseFill} />
-                {aimColor !== undefined && (
-                  <path
-                    className={AIM_FLASH_ACTIVE_CLASS}
-                    d={path}
-                    fill={aimColor}
-                    fillOpacity={0.45}
-                  />
-                )}
-              </g>
+              <text
+                key={`label-${number}`}
+                x={labelPosition.x}
+                y={labelPosition.y}
+                textAnchor="middle"
+                dominantBaseline="middle"
+                fill="#f5f5f5"
+                fontSize={14}
+                className={DARTBOARD_TEXT_CLASS}
+                style={{ pointerEvents: 'none' }}
+              >
+                {number}
+              </text>
             )
           })}
-        </g>
-
-        {DARTBOARD_NUMBERS.map((number, segmentIndex) => {
-          const { mid } = getSegmentAngles(segmentIndex)
-          const localPosition = polarToCartesian(
-            DARTBOARD_CENTER,
-            DARTBOARD_CENTER,
-            NUMBER_LABEL_RADIUS,
-            mid,
-          )
-          const labelPosition = toBoardWorldPoint(localPosition.x, localPosition.y)
-
-          return (
-            <text
-              key={`label-${number}`}
-              x={labelPosition.x}
-              y={labelPosition.y}
-              textAnchor="middle"
-              dominantBaseline="middle"
-              fill="#f5f5f5"
-              fontSize={14}
-              className={DARTBOARD_TEXT_CLASS}
-              style={{ pointerEvents: 'none' }}
-            >
-              {number}
-            </text>
-          )
-        })}
-      </svg>
+        </svg>
+      </Box>
     </Box>
   )
 
