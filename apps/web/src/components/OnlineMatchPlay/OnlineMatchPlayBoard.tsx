@@ -75,6 +75,7 @@ import { useSetGameChrome } from '../../hooks/gameChromeContext'
 import { useMatchCamera } from '../../hooks/matchCameraContext'
 import { useSettings } from '../../hooks/settingsContext'
 import { useInputFlash } from '../../hooks/useInputFlash'
+import { useOnlineScoreCaller } from '../../hooks/useOnlineScoreCaller'
 import { useVoiceRecognition } from '../../hooks/useVoiceRecognition'
 import { OnlineMatchAbandonDialog } from './OnlineMatchAbandonDialog'
 import { OnlineMatchAsyncDeadlineBanner } from './OnlineMatchAsyncDeadlineBanner'
@@ -148,6 +149,13 @@ export const OnlineMatchPlayBoard = ({
     () => restoreOnlineController(state, currentUserId, viewerDisplayName, [], opponentDisplayName),
     [currentUserId, opponentDisplayName, state, viewerDisplayName],
   )
+
+  useOnlineScoreCaller({
+    state,
+    currentUserId,
+    viewerDisplayName,
+    opponentDisplayName,
+  })
 
   const opponent = state.players.find((player) => player.userId !== currentUserId)
   const isAsync = state.playMode === PlayMode.Asynchronous

@@ -1,9 +1,12 @@
+import { playPlaybackUrl, preloadPlaybackUrls } from '../audio/playbackContext'
+
 const withBaseUrl = (path: string): string =>
   `${import.meta.env.BASE_URL}${path.replace(/^\//u, '')}`
 
 const HIT_SOUND_URL = withBaseUrl('sounds/hit-chime.mp3')
 const MISS_SOUND_URL = withBaseUrl('sounds/miss-swoosh.mp3')
 const UNDO_SOUND_URL = withBaseUrl('sounds/undo-chime.mp3')
+const UI_SOUND_URLS = [HIT_SOUND_URL, MISS_SOUND_URL, UNDO_SOUND_URL]
 const PLAYBACK_VOLUME = 0.7
 
 /** Gap between successive hit/miss sounds in a multi-dart voice sequence. */
@@ -11,19 +14,16 @@ export const UI_SOUND_SEQUENCE_STAGGER_MS = 320
 
 export type UiSoundKind = 'hit' | 'miss'
 
+export const preloadUiSounds = (): void => {
+  preloadPlaybackUrls(UI_SOUND_URLS)
+}
+
 const playSoundUrl = async (url: string): Promise<void> => {
   if (typeof window === 'undefined') {
     return
   }
 
-  const audio = new Audio(url)
-  audio.volume = PLAYBACK_VOLUME
-
-  try {
-    await audio.play()
-  } catch {
-    // Autoplay can be blocked.
-  }
+  await playPlaybackUrl(url, PLAYBACK_VOLUME)
 }
 
 export const playHitChime = (): void => {

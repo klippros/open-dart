@@ -25,14 +25,28 @@ export const announceCalloutOnce = (key: string, phrase: string | null): void =>
   enqueueCallout(phrase)
 }
 
+export const seedAnnouncedCallout = (key: string): void => {
+  announcedKeys.add(key)
+}
+
+export const forgetAnnouncedCallout = (key: string): void => {
+  announcedKeys.delete(key)
+}
+
 export const legStartCalloutKey = (sessionId: string, leg: number): string =>
   `${sessionId}:leg:${leg}:start`
 
 export const legRequireCalloutKey = (sessionId: string, leg: number): string =>
   `${sessionId}:leg:${leg}:require`
 
-export const visitEndCalloutKey = (sessionId: string, visitIndex: number): string =>
-  `${sessionId}:visit:${visitIndex}:end`
+export const visitEndCalloutKey = (
+  sessionId: string,
+  visitIndex: number,
+  playerId?: string,
+): string =>
+  playerId === undefined
+    ? `${sessionId}:visit:${visitIndex}:end`
+    : `${sessionId}:player:${playerId}:visit:${visitIndex}:end`
 
 export const turnRequireCalloutKey = (
   sessionId: string,

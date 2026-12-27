@@ -1,5 +1,5 @@
 import { Box, Flex } from '@chakra-ui/react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 import { AppErrorBoundary } from './components/AppErrorBoundary/AppErrorBoundary'
 import { AppHeader } from './components/AppHeader/AppHeader'
@@ -7,7 +7,9 @@ import { Footer } from './components/Footer'
 import { KlipprosSignedInRedirect } from './components/KlipprosSignedInRedirect/KlipprosSignedInRedirect'
 import { MoveToOpenDartBanner } from './components/MoveToOpenDartBanner/MoveToOpenDartBanner'
 import { PendingOnlineMatchInvitesBanner } from './components/PendingOnlineMatchInvitesBanner/PendingOnlineMatchInvitesBanner'
+import { unlockPlaybackContext } from './lib/audio/playbackContext'
 import { isLegacyPlayRoute } from './lib/klipprosHost'
+import { preloadUiSounds } from './lib/uiSounds/playUiSounds'
 import { AuthProvider } from './hooks/AuthProvider'
 import { GameChromeProvider } from './hooks/GameChromeProvider'
 import { MatchCameraProvider } from './hooks/MatchCameraProvider'
@@ -19,6 +21,23 @@ export const App = () => {
   const [errorBoundaryNonce, setErrorBoundaryNonce] = useState(0)
   const isGameRoute = isLegacyPlayRoute(pathname)
   const errorBoundaryKey = `${pathname}${search}${hash}:${String(errorBoundaryNonce)}`
+
+  useEffect(() => {
+    const unlock = (): void => {
+      void (async () => {
+        await unlockPlaybackContext()
+        preloadUiSounds()
+      })()
+    }
+
+    window.addEventListener('pointerdown', unlock, { once: true, capture: true })
+    window.addEventListener('keydown', unlock, { once: true, capture: true })
+
+    return () => {
+      window.removeEventListener('pointerdown', unlock, true)
+      window.removeEventListener('keydown', unlock, true)
+    }
+  }, [])
 
   return (
     <AuthProvider>
