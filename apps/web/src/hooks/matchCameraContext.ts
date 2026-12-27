@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react'
 import type { RefObject } from 'react'
+import type { CameraWatchErrorKind } from '../lib/camera/cameraErrorCopy'
 import type { CameraStreamStatus } from '../lib/camera/cameraPrivacyNotice'
 import type { IncomingCameraMessage, OutgoingCameraMessage } from '../lib/camera/cameraProtocol'
 import type { CameraCrop, CropSquareSource } from '../lib/camera/cropSquare'
@@ -53,6 +54,10 @@ export interface MatchCameraContextValue {
   previewStream: MediaStream | null
   croppedTrack: MediaStreamTrack | null
   previewError: string | null
+  /** Why the opponent camera watch stopped, if it failed while watching. */
+  watchError: CameraWatchErrorKind | null
+  /** Retry the opponent camera connection after a watch error. */
+  refreshOpponentCameraConnection: () => void
   privacyNoticeAccepted: boolean
   setPrivacyNoticeAccepted: (accepted: boolean) => void
   /** Pass `requestPermission: true` only when the camera menu is open. */

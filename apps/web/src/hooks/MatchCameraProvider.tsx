@@ -1,5 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
+import {
+  CameraWatchErrorKind,
+  cameraPermissionDeniedMessage,
+  cameraPublisherStreamLimitMessage,
+  cameraTrackUnavailableMessage,
+  cameraUnavailableMessage,
+  cameraWatchErrorFromEndReason,
+  cameraWatchErrorFromStartFailure,
+} from '../lib/camera/cameraErrorCopy'
 import { CameraStreamStatus } from '../lib/camera/cameraPrivacyNotice'
 import { CameraEndReason, CameraMessageKind } from '../lib/camera/cameraProtocol'
 import type { IncomingCameraMessage, OutgoingCameraMessage } from '../lib/camera/cameraProtocol'
@@ -89,6 +98,12 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
     setPrivacyNoticeAccepted(accepted)
   }, [])
   const [previewError, setPreviewError] = useState<string | null>(null)
+  const [watchError, setWatchError] = useState<CameraWatchErrorKind | null>(null)
+  const watchErrorRef = useRef<CameraWatchErrorKind | null>(null)
+  const updateWatchError = useCallback((kind: CameraWatchErrorKind | null) => {
+    watchErrorRef.current = kind
+    setWatchError(kind)
+  }, [])
   /** Confirmed local capture used for the outbound WebRTC track. */
   const [liveStream, setLiveStream] = useState<MediaStream | null>(null)
   /** Menu-only capture while drafting a different local device. */
@@ -456,7 +471,7 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
         }
       } catch (error) {
         if (error instanceof DOMException && error.name === 'NotAllowedError') {
-          setPreviewError('Camera permission denied')
+          setPreviewError(cameraPermissionDeniedMessage)
         }
         if (requestPermission) {
           setLocalDevices([])
@@ -485,11 +500,12 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
         setOpponentWantsToWatch(false)
         setOpponentCameraAvailable(false)
         setOpponentTransmitPaused(false)
+        updateWatchError(null)
         closeAllPeers()
         clearConfirmedInternal(false)
       }
     },
-    [clearConfirmedInternal, closeAllPeers, setMenuOpen],
+    [clearConfirmedInternal, closeAllPeers, setMenuOpen, updateWatchError],
   )
 
   const confirmPendingLocal = useCallback(async (): Promise<boolean> => {
@@ -519,7 +535,7 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
       const track = stream.getVideoTracks()[0]
       if (track === undefined) {
         stopCapturedStream(stream)
-        setPreviewError('Camera track unavailable')
+        setPreviewError(cameraTrackUnavailableMessage)
         return false
       }
 
@@ -534,7 +550,7 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
       persistCameraCrop(pendingDeviceId, nextCrop)
 
       track.addEventListener('ended', () => {
-        setPreviewError('Confirmed camera became unavailable')
+        setPreviewError(cameraUnavailableMessage)
         setLocalDevices((current) =>
           current.map((device) =>
             device.deviceId === pendingDeviceId
@@ -562,7 +578,7 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
       return true
     } catch (error) {
       if (isExactDeviceFailure(error)) {
-        setPreviewError('That camera is unavailable. Choose and confirm another camera.')
+        setPreviewError(cameraUnavailableMessage)
         setLocalDevices((current) =>
           current.map((device) =>
             device.deviceId === pendingDeviceId
@@ -574,7 +590,7 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
       }
 
       if (error instanceof DOMException && error.name === 'NotAllowedError') {
-        setPreviewError('Camera permission denied')
+        setPreviewError(cameraPermissionDeniedMessage)
         return false
       }
 
@@ -671,10 +687,10 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
         })),
       })
       setOpponentRemoteStream(stream)
-      setPreviewError(null)
+      updateWatchError(null)
       return true
     },
-    [],
+    [updateWatchError],
   )
 
   const wirePeerConnection = useCallback(
@@ -715,7 +731,7 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
             streams: event.streams.length,
           })
           setOpponentRemoteStream(stream ?? new MediaStream([event.track]))
-          setPreviewError(null)
+          updateWatchError(null)
         }
 
         connection.onconnectionstatechange = () => {
@@ -726,7 +742,7 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
           }
           if (state === 'disconnected') {
             setOpponentRemoteStream(null)
-            setPreviewError('Camera connection interrupted')
+            updateWatchError(CameraWatchErrorKind.ConnectionInterrupted)
             if (!viewerIceRestartAttemptedRef.current) {
               viewerIceRestartAttemptedRef.current = true
               try {
@@ -739,10 +755,7 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
           }
           if (state === 'failed') {
             logCameraWebRtc('viewer-peer-failed', { remoteUserId })
-            setPreviewError('Camera connection failed')
-            setOpponentCameraAvailable(false)
-            setWatchingOpponent(false)
-            watchingRef.current = false
+            updateWatchError(CameraWatchErrorKind.ConnectionFailed)
             serverWatchingRef.current = false
             closeViewerPeerRef.current()
           }
@@ -759,7 +772,7 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
           }
           if (connection.iceConnectionState === 'failed') {
             setOpponentRemoteStream(null)
-            setPreviewError('ICE failed while connecting the camera stream.')
+            updateWatchError(CameraWatchErrorKind.RelayFailed)
             if (!viewerIceRestartAttemptedRef.current) {
               viewerIceRestartAttemptedRef.current = true
               try {
@@ -815,7 +828,7 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
         }
       }
     },
-    [adoptOpponentRemoteStream, publishPeerStatus, sendCamera],
+    [adoptOpponentRemoteStream, publishPeerStatus, sendCamera, updateWatchError],
   )
 
   const startWatchingAsViewer = useCallback(async () => {
@@ -826,6 +839,7 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
 
     const watcherUserId = session.currentUserId
     closeViewerPeer()
+    updateWatchError(null)
     try {
       const iceServers = await ensureIceServers()
       const relax = shouldRelaxOpponentIce(iceServers)
@@ -857,9 +871,7 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
           const stuck = 'still have-local-offer after 3s — publisher never answered'
           publishPeerStatus(connection, stuck)
           logCameraWebRtc('answer-timeout', { status: formatPeerConnectionStatus(connection) })
-          setPreviewError('Camera connection timed out waiting for the opponent.')
-          setWatchingOpponent(false)
-          watchingRef.current = false
+          updateWatchError(CameraWatchErrorKind.TimedOut)
           serverWatchingRef.current = false
           sendCamera({ kind: CameraMessageKind.WatchStop })
           closeViewerPeer()
@@ -869,19 +881,24 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
       logCameraWebRtc('viewer-start-failed', {
         message: error instanceof Error ? error.message : String(error),
       })
-      setPreviewError(error instanceof Error ? error.message : 'Unable to start camera watch')
-      setWatchingOpponent(false)
-      watchingRef.current = false
+      updateWatchError(cameraWatchErrorFromStartFailure(error))
       serverWatchingRef.current = false
       closeViewerPeer()
     }
-  }, [closeViewerPeer, ensureIceServers, publishPeerStatus, sendCamera, wirePeerConnection])
+  }, [
+    closeViewerPeer,
+    ensureIceServers,
+    publishPeerStatus,
+    sendCamera,
+    updateWatchError,
+    wirePeerConnection,
+  ])
 
   const setWatchingOpponentPreference = useCallback(
     (watching: boolean) => {
       setWatchingOpponent(watching)
       watchingRef.current = watching
-      setPreviewError(null)
+      updateWatchError(null)
       if (watching) {
         serverWatchingRef.current = true
         sendCamera({ kind: CameraMessageKind.WatchStart })
@@ -892,8 +909,21 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
         closeViewerPeer()
       }
     },
-    [closeViewerPeer, sendCamera, startWatchingAsViewer],
+    [closeViewerPeer, sendCamera, updateWatchError, startWatchingAsViewer],
   )
+
+  const refreshOpponentCameraConnection = useCallback(() => {
+    if (!watchingRef.current) {
+      return
+    }
+
+    updateWatchError(null)
+    setOpponentRemoteStream(null)
+    clearIceServerCache()
+    serverWatchingRef.current = true
+    sendCamera({ kind: CameraMessageKind.WatchStart })
+    void startWatchingAsViewer()
+  }, [clearIceServerCache, sendCamera, updateWatchError, startWatchingAsViewer])
 
   startWatchingAsViewerRef.current = startWatchingAsViewer
   closeViewerPeerRef.current = closeViewerPeer
@@ -928,11 +958,11 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
           return
         }
         if (isExactDeviceFailure(error)) {
-          setPreviewError('That camera is unavailable')
+          setPreviewError(cameraUnavailableMessage)
           return
         }
         if (error instanceof DOMException && error.name === 'NotAllowedError') {
-          setPreviewError('Camera permission denied')
+          setPreviewError(cameraPermissionDeniedMessage)
           return
         }
         setPreviewError(error instanceof Error ? error.message : 'Unable to open camera')
@@ -1076,7 +1106,12 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
               cameraId: confirmed.id,
             })
           }
-          if (watchingRef.current && opponentEntry !== undefined && !serverWatchingRef.current) {
+          if (
+            watchingRef.current &&
+            opponentEntry !== undefined &&
+            !serverWatchingRef.current &&
+            watchErrorRef.current === null
+          ) {
             serverWatchingRef.current = true
             sendCamera({ kind: CameraMessageKind.WatchStart })
             void startWatchingAsViewerRef.current()
@@ -1237,15 +1272,16 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
             setOpponentWantsToWatch(false)
             setOpponentCameraAvailable(false)
             if (incoming.reason === CameraEndReason.StreamLimit) {
-              setPreviewError('Camera stopped after the time limit')
+              setPreviewError(cameraPublisherStreamLimitMessage)
             }
           } else if (incoming.userId === bindingRef.current?.opponentUserId) {
             setOpponentCameraAvailable(false)
             setOpponentTransmitPaused(false)
-            setWatchingOpponent(false)
-            watchingRef.current = false
+            setOpponentRemoteStream(null)
             serverWatchingRef.current = false
-            setPreviewError(null)
+            if (watchingRef.current) {
+              updateWatchError(cameraWatchErrorFromEndReason(incoming.reason))
+            }
             closeViewerPeer()
             closePublisherPeer()
           }
@@ -1292,6 +1328,7 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
     queueIce,
     readOutboundGate,
     sendCamera,
+    updateWatchError,
     syncPublisherOutbound,
     wirePeerConnection,
   ])
@@ -1332,7 +1369,11 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
     clearIceServerCache()
     void syncPublisherOutbound(null)
     closeAllPeers()
-  }, [binding, clearIceServerCache, closeAllPeers, syncPublisherOutbound])
+    if (watchingRef.current) {
+      setOpponentRemoteStream(null)
+      updateWatchError(CameraWatchErrorKind.MatchSocketLost)
+    }
+  }, [binding, clearIceServerCache, closeAllPeers, updateWatchError, syncPublisherOutbound])
 
   const value = useMemo(
     () => ({
@@ -1371,6 +1412,8 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
       previewStream,
       croppedTrack,
       previewError,
+      watchError,
+      refreshOpponentCameraConnection,
       privacyNoticeAccepted,
       setPrivacyNoticeAccepted: markPrivacyNoticeAccepted,
       refreshDevices,
@@ -1404,6 +1447,8 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
       previewStream,
       croppedTrack,
       previewError,
+      watchError,
+      refreshOpponentCameraConnection,
       privacyNoticeAccepted,
       markPrivacyNoticeAccepted,
       refreshDevices,
