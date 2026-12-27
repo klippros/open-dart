@@ -278,8 +278,7 @@ export const PlayerScorePanel = ({
   return (
     <Box
       position="relative"
-      px={5}
-      py={4}
+      p={4}
       borderRadius="16px"
       borderWidth="1px"
       borderColor={player.isActive ? 'whiteAlpha.500' : 'whiteAlpha.200'}
@@ -296,7 +295,7 @@ export const PlayerScorePanel = ({
           durationMs={turnTimer.durationMs}
         />
       )}
-      <Stack gap={6} h="full">
+      <Stack gap={4} h="full">
         <PlayerScorePanelHeader
           player={player}
           panelAlign={panelAlign}
@@ -306,7 +305,7 @@ export const PlayerScorePanel = ({
           isLegStarter={isLegStarter}
         />
         <Heading
-          size="7xl"
+          size="6xl"
           color="white"
           fontFamily="Archivo Black, sans-serif"
           lineHeight="1"
