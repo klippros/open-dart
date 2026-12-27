@@ -1,4 +1,4 @@
-import { formatAverage, formatDoubleCheckout, formatInteger } from './formatAnalytics'
+import { formatAverage, formatInteger, formatMatchCheckout } from './formatAnalytics'
 import type { PlayerMatchStats } from './matchPlayerStats'
 import { emptyPlayerMatchStats } from './matchPlayerStats'
 
@@ -83,7 +83,7 @@ const sharedMatchStatRows: MatchStatRowDefinition[] = [
   {
     id: MatchStatRowId.Checkouts,
     label: 'Checkout %',
-    formatValue: (stats) => formatDoubleCheckout(stats.doubleCheckout),
+    formatValue: (stats) => formatMatchCheckout(stats),
     isVisible: () => true,
   },
   {

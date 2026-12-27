@@ -68,7 +68,7 @@ describe('scoreMetrics', () => {
     ])
   })
 
-  it('shows a dash when a multi-leg match has no checkout attempts yet', () => {
+  it('shows checkout attempts when a multi-leg match has none yet', () => {
     expect(
       buildAverageScoreMetrics({
         legAverage: null,
@@ -78,6 +78,35 @@ describe('scoreMetrics', () => {
       }),
     ).toEqual([
       { label: 'Leg', value: '—' },
+      { label: 'Checkout', value: '— (0/0)' },
+    ])
+  })
+
+  it('shows 0% when checkout attempts have no successes', () => {
+    expect(
+      buildAverageScoreMetrics({
+        legAverage: 40,
+        matchAverage: 40,
+        currentLeg: 1,
+        checkout: { successes: 0, attempts: 2 },
+      }),
+    ).toEqual([
+      { label: 'Leg', value: '40.0' },
+      { label: 'Checkout', value: '0% (0/2)' },
+    ])
+  })
+
+  it('shows a dash when live checkout tracking is unavailable', () => {
+    expect(
+      buildAverageScoreMetrics({
+        legAverage: 40,
+        matchAverage: 40,
+        currentLeg: 1,
+        checkout: { successes: 0, attempts: 0 },
+        checkoutUnavailable: true,
+      }),
+    ).toEqual([
+      { label: 'Leg', value: '40.0' },
       { label: 'Checkout', value: '—' },
     ])
   })

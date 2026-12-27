@@ -1,7 +1,7 @@
 import { SimpleGrid } from '@chakra-ui/react'
 import {
   formatAverage,
-  formatCheckoutPercent,
+  formatDoubleCheckout,
   formatInteger,
 } from '../../lib/analytics/formatAnalytics'
 import { computeOneTwentyOneSingleSessionStats } from '@open-dart/analytics/oneTwentyOneVisitStats'
@@ -27,9 +27,13 @@ export const OneTwentyOneSummaryPanel = ({ session }: OneTwentyOneSummaryPanelPr
         detail={`${stats.visitCount} visit${stats.visitCount === 1 ? '' : 's'}`}
       />
       <StatCard label="3-dart average" value={formatAverage(stats.threeDartAverage)} />
-      {stats.checkoutRate !== null && (
-        <StatCard label="Checkout rate" value={formatCheckoutPercent(stats.checkoutRate)} />
-      )}
+      <StatCard
+        label="Checkout rate"
+        value={formatDoubleCheckout({
+          successes: stats.checkouts,
+          attempts: stats.checkoutAttempts,
+        })}
+      />
       {stats.highestCheckout !== null && (
         <StatCard label="Highest checkout" value={formatInteger(stats.highestCheckout)} />
       )}

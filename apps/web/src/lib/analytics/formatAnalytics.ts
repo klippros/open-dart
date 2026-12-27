@@ -19,14 +19,27 @@ export const formatDoubleCheckout = ({
   successes: number
   attempts: number
 }): string => {
+  const counts = `(${successes}/${attempts})`
+
   if (attempts === 0) {
-    return '—'
+    return `— ${counts}`
   }
 
   const percentage = (successes / attempts) * 100
 
-  return `${formatCheckoutPercent(percentage)} (${successes}/${attempts})`
+  return `${formatCheckoutPercent(percentage)} ${counts}`
 }
+
+export const formatMatchCheckout = ({
+  doubleCheckout,
+  doubleCheckoutUnavailable,
+}: {
+  doubleCheckout: {
+    successes: number
+    attempts: number
+  }
+  doubleCheckoutUnavailable: boolean
+}): string => (doubleCheckoutUnavailable ? '—' : formatDoubleCheckout(doubleCheckout))
 
 export const getDoubleCheckoutRate = ({
   successes,

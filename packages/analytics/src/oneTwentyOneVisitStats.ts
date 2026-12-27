@@ -25,24 +25,42 @@ export const getHighestOneTwentyOneCheckoutTarget = (visits: Visit[]): number | 
   return Math.max(...targets)
 }
 
+export interface CheckoutCountStats {
+  successes: number
+  attempts: number
+}
+
+/**
+ * Resolved 121 target attempts: successful checkouts and failed rounds.
+ * Mid-target visits are excluded.
+ */
+export const getOneTwentyOneCheckoutCounts = (visits: Visit[]): CheckoutCountStats => {
+  const successes = countCheckoutVisits(visits)
+  const failedTargets = visits.filter((visit) => isOneTwentyOneRoundFailedVisit(visit)).length
+
+  return {
+    successes,
+    attempts: successes + failedTargets,
+  }
+}
+
 /**
  * Checkout rate by resolved target attempts: successful checkouts ÷
  * (checkouts + failed rounds). Mid-target visits are excluded.
  */
 export const getOneTwentyOneCheckoutRate = (visits: Visit[]): number | null => {
-  const successfulTargets = countCheckoutVisits(visits)
-  const failedTargets = visits.filter((visit) => isOneTwentyOneRoundFailedVisit(visit)).length
-  const resolvedTargets = successfulTargets + failedTargets
+  const { successes, attempts } = getOneTwentyOneCheckoutCounts(visits)
 
-  if (resolvedTargets === 0) {
+  if (attempts === 0) {
     return null
   }
 
-  return (successfulTargets / resolvedTargets) * 100
+  return (successes / attempts) * 100
 }
 
 export interface OneTwentyOneSingleSessionStats {
   checkouts: number
+  checkoutAttempts: number
   visitCount: number
   threeDartAverage: number | null
   checkoutRate: number | null
@@ -57,9 +75,11 @@ export const computeOneTwentyOneSingleSessionStats = (
   }
 
   const visits = getPrimaryPlayerVisits(session)
+  const checkoutCounts = getOneTwentyOneCheckoutCounts(visits)
 
   return {
-    checkouts: countCheckoutVisits(visits),
+    checkouts: checkoutCounts.successes,
+    checkoutAttempts: checkoutCounts.attempts,
     visitCount: visits.length,
     threeDartAverage: getThreeDartAverage(visits),
     checkoutRate: getOneTwentyOneCheckoutRate(visits),

@@ -63,4 +63,23 @@ describe('getVisibleMatchStatRows', () => {
 
     expect(rows.some((row) => row.id === MatchStatRowId.Checkouts100Plus)).toBe(true)
   })
+
+  it('formats checkout percentage with attempt counts, including zero successes', () => {
+    const checkoutRow = getVisibleMatchStatRows({ alice: stats() }, ['alice']).find(
+      (row) => row.id === MatchStatRowId.Checkouts,
+    )
+
+    expect(checkoutRow?.formatValue(stats())).toBe('— (0/0)')
+    expect(checkoutRow?.formatValue(stats({ doubleCheckout: { attempts: 2, successes: 0 } }))).toBe(
+      '0% (0/2)',
+    )
+    expect(
+      checkoutRow?.formatValue(
+        stats({
+          doubleCheckout: { attempts: 0, successes: 0 },
+          doubleCheckoutUnavailable: true,
+        }),
+      ),
+    ).toBe('—')
+  })
 })
