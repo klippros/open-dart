@@ -2,7 +2,6 @@ import { Box, HStack, Stack, Text } from '@chakra-ui/react'
 import type { ScoreboardPlayerEntry } from '@open-dart/game/game/GameEngine'
 import type { DartThrow } from '@open-dart/game/types/dart'
 import type { Visit } from '@open-dart/game/types/visit'
-import { getHunterStandingFieldNumber } from '@open-dart/game/hunter/hunterClock'
 import { formatCount, formatPercent } from '../../lib/analytics/formatAnalytics'
 import { computeHunterPlayerStats } from '../../lib/hunter/hunterVisitStats'
 import { TruncatedName } from '../TruncatedName/TruncatedName'
@@ -28,9 +27,6 @@ export const HunterPlayerSideStats = ({
     player.playerId,
     player.isActive ? pendingDarts : [],
   )
-  // Scoreboard preview already applies pending; primaryScore is the live aim.
-  const aimFieldNumber = player.primaryScore
-  const standingFieldNumber = getHunterStandingFieldNumber(aimFieldNumber)
   const textAlign = align === 'start' ? 'left' : 'right'
 
   return (
@@ -53,14 +49,9 @@ export const HunterPlayerSideStats = ({
           textAlign={textAlign}
         />
       </HStack>
-      <Text fontSize="xs" color="whiteAlpha.700">
-        On {standingFieldNumber} · hit {aimFieldNumber}
-      </Text>
-      <Text fontSize="xs" color="whiteAlpha.800">
-        Hit {formatPercent(stats.hitRate)}
-      </Text>
-      <Text fontSize="xs" color="whiteAlpha.800">
-        {formatCount(stats.avgAdvancesPerVisit)} adv/visit
+      <Text fontSize="xs" color="whiteAlpha.800" whiteSpace="nowrap">
+        {formatPercent(stats.hitRate, 0)} Hit rate · {formatCount(stats.avgAdvancesPerVisit)}{' '}
+        Adv/Visit
       </Text>
     </Stack>
   )

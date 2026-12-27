@@ -60,7 +60,6 @@ export const GamePage = () => {
         minH={0}
         flex="1"
         px={6}
-        pt={3}
         pb={4}
         gap={3}
         overflowY="auto"
