@@ -1,6 +1,8 @@
 import { Box, Button, Text } from '@chakra-ui/react'
+import type { MouseEvent, PointerEvent } from 'react'
 import { faArrowRightLong } from '@fortawesome/free-solid-svg-icons'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
+import { usePadClickGuard } from '../../hooks/usePadClickGuard'
 import { PressScaleContent } from '../PressScaleButton/PressScaleContent'
 import { usePressScale } from '../PressScaleButton/usePressScale'
 import { scorePadTypeProps } from '../../scoringType'
@@ -80,7 +82,8 @@ export interface VisitDartSlotCardProps {
   tone?: VisitDartSlotCardTone
   size?: VisitDartSlotCardSize
   showArrow?: boolean
-  onClick?: () => void
+  onClick?: (event: MouseEvent<HTMLButtonElement>) => void
+  onPointerDown?: (event: PointerEvent<HTMLButtonElement>) => void
   disabled?: boolean
   ariaLabel?: string
 }
@@ -92,6 +95,7 @@ export const VisitDartSlotCard = ({
   size = 'default',
   showArrow = true,
   onClick,
+  onPointerDown,
   disabled = false,
   ariaLabel,
 }: VisitDartSlotCardProps) => {
@@ -104,6 +108,7 @@ export const VisitDartSlotCard = ({
   const { scale, pressTargetProps, pointerHandlers } = usePressScale({
     disabled: !isInteractive,
   })
+  const clickGuard = usePadClickGuard()
 
   const slotContent = (
     <>
@@ -146,7 +151,13 @@ export const VisitDartSlotCard = ({
       <Button
         type="button"
         variant="ghost"
-        onClick={onClick}
+        onClick={(event) => {
+          if (!clickGuard.acceptClick(event.detail)) {
+            return
+          }
+
+          onClick?.(event)
+        }}
         disabled={disabled}
         aria-label={ariaLabel}
         fontWeight="normal"
@@ -154,6 +165,22 @@ export const VisitDartSlotCard = ({
         {...pressTargetProps}
         {...slotStyles}
         {...pointerHandlers}
+        onPointerDown={(event) => {
+          pointerHandlers.onPointerDown(event)
+          clickGuard.markPointerDown(event.button)
+          onPointerDown?.(event)
+        }}
+        onPointerUp={(event) => {
+          pointerHandlers.onPointerUp(event)
+          clickGuard.finishPointer()
+        }}
+        onPointerCancel={(event) => {
+          pointerHandlers.onPointerCancel(event)
+          clickGuard.cancelPointer()
+        }}
+        onLostPointerCapture={(event) => {
+          pointerHandlers.onLostPointerCapture(event)
+        }}
         _hover={{
           borderColor: toneStyles?.hoverBorderColor ?? 'orange.300',
           bg: toneStyles === null ? 'whiteAlpha.200' : 'transparent',
