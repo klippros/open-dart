@@ -143,10 +143,55 @@ describe('oneTwentyOneVisitStats', () => {
       ),
     ).toEqual({
       checkouts: 2,
+      checkoutAttempts: 2,
       visitCount: 2,
       threeDartAverage: 130.5,
       checkoutRate: 100,
       highestCheckout: 140,
+    })
+  })
+
+  it('reports 0% checkout rate when every resolved target failed', () => {
+    expect(
+      computeOneTwentyOneSingleSessionStats(
+        session([
+          visit({
+            checkout: false,
+            bust: true,
+            scoreBefore: 121,
+            scoreAfter: 121,
+            visitScore: 0,
+            metadata: { roundTarget: 121, roundFailed: true },
+          }),
+        ]),
+      ),
+    ).toEqual({
+      checkouts: 0,
+      checkoutAttempts: 1,
+      visitCount: 1,
+      threeDartAverage: 0,
+      checkoutRate: 0,
+      highestCheckout: null,
+    })
+  })
+
+  it('keeps checkout attempts at zero when no target has resolved', () => {
+    expect(
+      computeOneTwentyOneSingleSessionStats(
+        session([
+          visit({
+            checkout: false,
+            scoreBefore: 121,
+            scoreAfter: 81,
+            visitScore: 40,
+            metadata: { roundTarget: 121 },
+          }),
+        ]),
+      ),
+    ).toMatchObject({
+      checkouts: 0,
+      checkoutAttempts: 0,
+      checkoutRate: null,
     })
   })
 

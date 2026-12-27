@@ -17,6 +17,7 @@ import {
   buildTenUpOneDownCards,
   buildX01SummaryCards,
   emptyNinetyNineDartsGroup,
+  x01SummaryFromLegStats,
 } from './profileCards'
 
 const labels = (cards: { label: string }[]) => cards.map((card) => card.label)
@@ -70,6 +71,76 @@ describe('profileCards', () => {
 
     expect(cards.map((card) => card.value)).toEqual(['—', '—', '—', '—'])
     expect(cards.flatMap((card) => card.details)).toEqual([])
+  })
+
+  it('shows own-profile x01 checkout attempts including zero successes', () => {
+    const cards = buildX01SummaryCards(
+      {
+        legCount: 4,
+        threeDartAverage: 50,
+        avgDarts: 18,
+        bestDarts: 15,
+        threeDartAverageUntil170: 55,
+        checkoutPercent: 0,
+        checkout: { successes: 0, attempts: 3 },
+        checkoutUnavailable: false,
+        bestLegAverage: 60,
+      },
+      { scope: { type: 'x01-501' }, scopeLabel: '501' },
+    )
+
+    expect(cards[3]?.value).toBe('0% (0/3)')
+  })
+
+  it('shows own-profile x01 checkout attempts when there are none yet', () => {
+    const cards = buildX01SummaryCards(
+      {
+        legCount: 1,
+        threeDartAverage: 40,
+        avgDarts: null,
+        bestDarts: null,
+        threeDartAverageUntil170: 40,
+        checkoutPercent: null,
+        checkout: { successes: 0, attempts: 0 },
+        checkoutUnavailable: false,
+        bestLegAverage: 40,
+      },
+      { scope: { type: 'x01-501' }, scopeLabel: '501' },
+    )
+
+    expect(cards[3]?.value).toBe('— (0/0)')
+  })
+
+  it('keeps own-profile x01 checkout as a dash when tracking is unavailable', () => {
+    const cards = buildX01SummaryCards(
+      x01SummaryFromLegStats({
+        legCount: 2,
+        checkoutLegCount: 0,
+        threeDartAverage: 40,
+        threeDartAverageUntil170: 42,
+        threeDartAverageUntilDouble: 30,
+        bestLegAverage: 45,
+        bestLegSource: null,
+        bestLegDarts: null,
+        avgDarts: null,
+        bestDarts: null,
+        bestDartsSource: null,
+        dartsThrown: 20,
+        legWinRate: 50,
+        thrown180: 0,
+        thrown140Plus: 0,
+        thrown100Plus: 0,
+        doubleCheckout: { attempts: 0, successes: 0 },
+        doubleCheckoutUnavailable: true,
+        checkouts100Plus: 0,
+        highestCheckout: null,
+        highestVisit: 60,
+        lastPlayedAt: '2026-01-01T00:00:00.000Z',
+      }),
+      { scope: { type: 'x01-501' }, scopeLabel: '501' },
+    )
+
+    expect(cards[3]?.value).toBe('—')
   })
 
   it('colours JDC score cards by grade', () => {
@@ -163,6 +234,8 @@ describe('profileCards', () => {
     const stats = {
       gameCount: 2,
       visitCount: 6,
+      checkoutSuccesses: 2,
+      checkoutAttempts: 5,
       checkoutRate: 40,
       bestCheckoutRate: 80,
       bestCheckoutRateSessionId: 'hot-checkouts',
@@ -187,6 +260,7 @@ describe('profileCards', () => {
     })
 
     expect(labels(oneTwentyOne)).toEqual(['Checkouts', '3 dart Avg', 'Checkouts / Game', 'Highest'])
+    expect(oneTwentyOne[0]?.value).toBe('40% (2/5)')
     expect(oneTwentyOne[0]?.details[0]?.text).toBe('Best 80%')
     expect(oneTwentyOne[0]?.details[0]?.source).toEqual({
       sessionId: 'hot-checkouts',
@@ -199,8 +273,65 @@ describe('profileCards', () => {
     })
     expect(oneTwentyOne[2]?.details[0]?.text).toBe('Best 3')
     expect(labels(tenUp)).toEqual(['Checkouts', 'Checkouts / Game', 'Highest Checkout'])
+    expect(tenUp[0]?.value).toBe('40% (2/5)')
     expect(tenUp[0]?.details[0]?.text).toBe('Best 80%')
     expect(tenUp[1]?.details[0]?.text).toBe('Best 3')
+  })
+
+  it('shows practice checkout attempts with zero successes and no attempts', () => {
+    const failed = {
+      gameCount: 1,
+      visitCount: 3,
+      checkoutSuccesses: 0,
+      checkoutAttempts: 3,
+      checkoutRate: 0,
+      bestCheckoutRate: 0,
+      bestCheckoutRateSessionId: 'failed-checkouts',
+      threeDartAverage: 20,
+      bestThreeDartAverage: 20,
+      bestThreeDartAverageSessionId: 'failed-checkouts',
+      avgCheckoutsPerGame: 0,
+      bestCheckoutsPerGame: 0,
+      highestCheckout: null,
+      lastPlayedAt: '2026-01-01T00:00:00.000Z',
+    }
+    const none = {
+      ...failed,
+      visitCount: 1,
+      checkoutAttempts: 0,
+      checkoutRate: null,
+      bestCheckoutRate: null,
+      bestCheckoutRateSessionId: null,
+    }
+
+    expect(
+      buildOneTwentyOneCards({
+        ...failed,
+        mode: GameModeId.OneTwentyOne,
+        label: '121',
+      })[0]?.value,
+    ).toBe('0% (0/3)')
+    expect(
+      buildTenUpOneDownCards({
+        ...failed,
+        mode: GameModeId.TenUpOneDown,
+        label: '10 Up 1 Down',
+      })[0]?.value,
+    ).toBe('0% (0/3)')
+    expect(
+      buildOneTwentyOneCards({
+        ...none,
+        mode: GameModeId.OneTwentyOne,
+        label: '121',
+      })[0]?.value,
+    ).toBe('— (0/0)')
+    expect(
+      buildTenUpOneDownCards({
+        ...none,
+        mode: GameModeId.TenUpOneDown,
+        label: '10 Up 1 Down',
+      })[0]?.value,
+    ).toBe('— (0/0)')
   })
 
   it('adds darts per target beside the around the clock score', () => {

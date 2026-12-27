@@ -1,7 +1,7 @@
 import { isOnChallengeAveragePace } from '@open-dart/game/game/challenge'
 import type { AroundTheClockLiveStats } from '@open-dart/analytics/aroundTheClockStats'
 import type { DoubleCheckoutStats } from '@open-dart/analytics/doubleCheckoutStats'
-import { formatDoubleCheckout } from '../../lib/analytics/formatAnalytics'
+import { formatMatchCheckout } from '../../lib/analytics/formatAnalytics'
 
 export interface ScoreMetric {
   label: string
@@ -24,12 +24,14 @@ export const buildAverageScoreMetrics = ({
   currentLeg,
   challengeScoreDetails,
   checkout,
+  checkoutUnavailable = false,
 }: {
   legAverage: number | null
   matchAverage: number | null
   currentLeg?: number
   challengeScoreDetails?: ChallengeScoreDetails
   checkout?: DoubleCheckoutStats
+  checkoutUnavailable?: boolean
 }): ScoreMetric[] => {
   const legValueColor =
     challengeScoreDetails === undefined || legAverage === null
@@ -56,7 +58,10 @@ export const buildAverageScoreMetrics = ({
   if (checkout !== undefined) {
     metrics.push({
       label: 'Checkout',
-      value: formatDoubleCheckout(checkout),
+      value: formatMatchCheckout({
+        doubleCheckout: checkout,
+        doubleCheckoutUnavailable: checkoutUnavailable,
+      }),
     })
   }
 

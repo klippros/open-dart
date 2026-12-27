@@ -11,6 +11,8 @@ export interface ShareResultButtonProps {
   getImageBlob: () => Promise<Blob>
   mode?: ShareImageMode
   fileNameParts?: (string | null | undefined)[]
+  /** Resolved at click so tab/scope labels stay current without a re-render. */
+  getFileNameParts?: () => (string | null | undefined)[]
   fileName?: string
 }
 
@@ -47,6 +49,7 @@ export const ShareResultButton = ({
   getImageBlob,
   mode = 'share',
   fileNameParts,
+  getFileNameParts,
   fileName,
 }: ShareResultButtonProps) => {
   const [status, setStatus] = useState<ShareButtonStatus>('idle')
@@ -54,7 +57,7 @@ export const ShareResultButton = ({
   const label = labelForStatus(mode, status)
 
   const resolveFileName = (): string =>
-    fileName ?? buildShareImageFileName(fileNameParts ?? ['result'])
+    fileName ?? buildShareImageFileName(getFileNameParts?.() ?? fileNameParts ?? ['result'])
 
   const clearResetTimer = () => {
     if (resetTimerRef.current !== null) {

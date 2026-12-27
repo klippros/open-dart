@@ -1,5 +1,5 @@
 import { beginCaptureSession, endCaptureSession } from '../audio/playbackContext'
-import { CAMERA_CAPTURE_HEIGHT, CAMERA_CAPTURE_WIDTH, CAMERA_OUTPUT_FPS } from './cropSquare'
+import { CAMERA_OUTPUT_FPS, CAMERA_OUTPUT_SIZE } from './cropSquare'
 
 export enum CameraDeviceStatus {
   Available = 'available',
@@ -22,8 +22,8 @@ export const buildExactVideoConstraints = (deviceId: string): MediaStreamConstra
   audio: false,
   video: {
     deviceId: { exact: deviceId },
-    width: { ideal: CAMERA_CAPTURE_WIDTH },
-    height: { ideal: CAMERA_CAPTURE_HEIGHT },
+    width: { ideal: CAMERA_OUTPUT_SIZE },
+    height: { ideal: CAMERA_OUTPUT_SIZE },
     frameRate: { ideal: CAMERA_OUTPUT_FPS },
   },
 })

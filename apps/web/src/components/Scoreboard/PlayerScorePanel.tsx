@@ -1,12 +1,12 @@
 import { Box, Flex, Grid, Heading, Stack } from '@chakra-ui/react'
 import type { ScoreboardPlayerEntry } from '@open-dart/game/game/GameEngine'
 import type { ChallengeLegStatus } from '@open-dart/game/types/match'
-import type { DoubleCheckoutStats } from '@open-dart/analytics/doubleCheckoutStats'
 import { sumDartPoints } from '@open-dart/game/dartScoring'
 import type { CheckoutRules } from '@open-dart/game/types/checkout'
 import type { DartThrow } from '@open-dart/game/types/dart'
 import type { GameConfig, GameModeId } from '@open-dart/game/types/gameMode'
 import type { Visit } from '@open-dart/game/types/visit'
+import type { LiveMatchCheckoutStats } from '../../lib/analytics/matchPlayerStats'
 import type { SyncTurnTimer } from '../../lib/matchServer/syncTurnTimer'
 import { LegStarterIcon } from '../LegStarterIcon/LegStarterIcon'
 import { TruncatedName } from '../TruncatedName/TruncatedName'
@@ -47,7 +47,7 @@ export interface PlayerScorePanelProps {
   challengeLegStatuses?: ChallengeLegStatus[]
   challengeScoreDetails?: ChallengeScoreDetails
   isLegStarter?: boolean
-  matchCheckout?: DoubleCheckoutStats
+  matchCheckout?: LiveMatchCheckoutStats
   mode?: GameModeId
   visits?: Visit[]
   config?: GameConfig
@@ -97,7 +97,8 @@ const resolveScoreMetrics = ({
       matchAverage,
       currentLeg,
       challengeScoreDetails,
-      checkout: matchCheckout,
+      checkout: matchCheckout?.doubleCheckout,
+      checkoutUnavailable: matchCheckout?.doubleCheckoutUnavailable,
     })
   }
 
@@ -354,7 +355,7 @@ export interface PlayerScorePanelsProps {
   challengeLegStatuses?: ChallengeLegStatus[]
   challengeScoreDetails?: ChallengeScoreDetails
   legStartingPlayerIndex?: number
-  matchCheckoutByPlayer?: Record<string, DoubleCheckoutStats>
+  matchCheckoutByPlayer?: Record<string, LiveMatchCheckoutStats>
   mode?: GameModeId
   visits?: Visit[]
   config?: GameConfig

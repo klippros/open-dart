@@ -1,4 +1,5 @@
 import { Button } from '@chakra-ui/react'
+import { usePadClickGuard } from '../../../hooks/usePadClickGuard'
 import { scoringDisplayFont } from '../../../scoringType'
 
 export interface ScoringFolderTabProps {
@@ -14,6 +15,7 @@ export const ScoringFolderTab = ({
   disabled = false,
   onClick,
 }: ScoringFolderTabProps) => {
+  const clickGuard = usePadClickGuard()
   let labelColor = 'whiteAlpha.500'
   if (disabled) {
     labelColor = 'whiteAlpha.400'
@@ -46,7 +48,22 @@ export const ScoringFolderTab = ({
         opacity: disabled ? undefined : 1,
       }}
       disabled={disabled}
-      onClick={onClick}
+      onPointerDown={(event) => {
+        clickGuard.markPointerDown(event.button)
+      }}
+      onPointerUp={() => {
+        clickGuard.finishPointer()
+      }}
+      onPointerCancel={() => {
+        clickGuard.cancelPointer()
+      }}
+      onClick={(event) => {
+        if (!clickGuard.acceptClick(event.detail)) {
+          return
+        }
+
+        onClick()
+      }}
     >
       {label}
     </Button>

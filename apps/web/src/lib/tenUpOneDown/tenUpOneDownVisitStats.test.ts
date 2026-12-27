@@ -67,9 +67,44 @@ describe('tenUpOneDownVisitStats', () => {
       ),
     ).toEqual({
       checkouts: 2,
+      checkoutAttempts: 3,
       visitCount: 3,
       checkoutRate: (2 / 3) * 100,
       highestCheckout: 100,
+    })
+  })
+
+  it('reports 0% checkout rate when visits have no checkouts', () => {
+    expect(
+      computeTenUpOneDownSingleSessionStats(
+        session({
+          visits: [
+            visit({
+              checkout: false,
+              bust: true,
+              scoreBefore: 60,
+              scoreAfter: 59,
+              visitScore: 0,
+            }),
+          ],
+        }),
+      ),
+    ).toEqual({
+      checkouts: 0,
+      checkoutAttempts: 1,
+      visitCount: 1,
+      checkoutRate: 0,
+      highestCheckout: null,
+    })
+  })
+
+  it('keeps checkout attempts at zero when the session has no visits', () => {
+    expect(computeTenUpOneDownSingleSessionStats(session())).toEqual({
+      checkouts: 0,
+      checkoutAttempts: 0,
+      visitCount: 0,
+      checkoutRate: null,
+      highestCheckout: null,
     })
   })
 

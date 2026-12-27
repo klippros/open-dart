@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent, RefObject } from 'react'
 import { useSettings } from '../../../hooks/settingsContext'
 import { buildVisitOutcomeSwipeTrail } from './buildVisitOutcomeSwipeTrail'
@@ -165,7 +165,7 @@ export const useVisitOutcomeSwipe = <TOutcome extends string>({
   )
 
   const endSwipe = useCallback(
-    (event: ReactPointerEvent<HTMLDivElement>) => {
+    (clientX: number, clientY: number, pointerId: number, captureTarget: HTMLDivElement | null) => {
       if (!swipeActiveRef.current) {
         return
       }
@@ -173,11 +173,11 @@ export const useVisitOutcomeSwipe = <TOutcome extends string>({
       swipeActiveRef.current = false
       suppressClickRef.current = true
 
-      if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-        event.currentTarget.releasePointerCapture(event.pointerId)
+      if (captureTarget !== null && captureTarget.hasPointerCapture(pointerId)) {
+        captureTarget.releasePointerCapture(pointerId)
       }
 
-      appendSample(event.clientX, event.clientY)
+      appendSample(clientX, clientY)
       const committed = getVisitOutcomeSwipeCommit(
         samplesRef.current,
         pendingCount,
@@ -192,6 +192,27 @@ export const useVisitOutcomeSwipe = <TOutcome extends string>({
     },
     [appendSample, pendingCount, visitDartCount],
   )
+
+  const handlePointerEnd = useCallback(
+    (event: ReactPointerEvent<HTMLDivElement>) => {
+      endSwipe(event.clientX, event.clientY, event.pointerId, event.currentTarget)
+    },
+    [endSwipe],
+  )
+
+  useEffect(() => {
+    const handleWindowPointerEnd = (event: PointerEvent) => {
+      endSwipe(event.clientX, event.clientY, event.pointerId, gridRef.current)
+    }
+
+    window.addEventListener('pointerup', handleWindowPointerEnd)
+    window.addEventListener('pointercancel', handleWindowPointerEnd)
+
+    return () => {
+      window.removeEventListener('pointerup', handleWindowPointerEnd)
+      window.removeEventListener('pointercancel', handleWindowPointerEnd)
+    }
+  }, [endSwipe])
 
   const handlePointerDown = useCallback(
     (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -212,7 +233,13 @@ export const useVisitOutcomeSwipe = <TOutcome extends string>({
       swipeActiveRef.current = true
       samplesRef.current = []
       centersRef.current = readFieldCenters()
-      event.currentTarget.setPointerCapture(event.pointerId)
+
+      try {
+        event.currentTarget.setPointerCapture(event.pointerId)
+      } catch {
+        // Window pointerup still ends the swipe if capture is unavailable.
+      }
+
       appendSample(event.clientX, event.clientY)
     },
     [
@@ -302,8 +329,8 @@ export const useVisitOutcomeSwipe = <TOutcome extends string>({
     gridPointerProps: {
       onPointerDown: handlePointerDown,
       onPointerMove: handlePointerMove,
-      onPointerUp: endSwipe,
-      onPointerCancel: endSwipe,
+      onPointerUp: handlePointerEnd,
+      onPointerCancel: handlePointerEnd,
     },
   }
 }

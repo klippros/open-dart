@@ -11,7 +11,9 @@ import type { JdcChallengeGrade } from '@open-dart/game/types/jdcChallenge'
 import {
   formatAverage,
   formatCheckoutPercent,
+  formatDoubleCheckout,
   formatInteger,
+  formatMatchCheckout,
   formatPercent,
   getDoubleCheckoutRate,
 } from '../analytics/formatAnalytics'
@@ -115,6 +117,11 @@ export interface X01SummaryInput {
   bestDarts: number | null
   threeDartAverageUntil170: number | null
   checkoutPercent: number | null
+  checkout?: {
+    successes: number
+    attempts: number
+  }
+  checkoutUnavailable?: boolean
   bestLegAverage: number | null
   bestLegSource?: ProfileBestSource | null
   bestDartsSource?: ProfileBestSource | null
@@ -129,6 +136,8 @@ export const x01SummaryFromLegStats = (stats: X01LegStats): X01SummaryInput => (
   checkoutPercent: stats.doubleCheckoutUnavailable
     ? null
     : getDoubleCheckoutRate(stats.doubleCheckout),
+  checkout: stats.doubleCheckout,
+  checkoutUnavailable: stats.doubleCheckoutUnavailable,
   bestLegAverage: stats.bestLegAverage,
   bestLegSource: stats.bestLegSource,
   bestDartsSource: stats.bestDartsSource,
@@ -160,9 +169,19 @@ export const buildX01SummaryCards = (
   card('to-170', 'Avg to 170', formatAverage(input.threeDartAverageUntil170), {
     timeline: selection(context, 'threeDartAverageUntil170', 'Avg to 170'),
   }),
-  card('checkouts', 'Checkouts', formatCheckoutPercent(input.checkoutPercent), {
-    timeline: selection(context, 'doubleCheckoutRate', 'Checkouts'),
-  }),
+  card(
+    'checkouts',
+    'Checkouts',
+    input.checkout === undefined
+      ? formatCheckoutPercent(input.checkoutPercent)
+      : formatMatchCheckout({
+          doubleCheckout: input.checkout,
+          doubleCheckoutUnavailable: input.checkoutUnavailable === true,
+        }),
+    {
+      timeline: selection(context, 'doubleCheckoutRate', 'Checkouts'),
+    },
+  ),
 ]
 
 export interface X01DetailInput {
@@ -467,10 +486,18 @@ export const buildOneTwentyOneCards = (stats: CheckoutPracticeStats): ProfileSta
   const context = checkoutContext(stats)
 
   return [
-    card('checkouts', 'Checkouts', formatCheckoutPercent(stats.checkoutRate), {
-      timeline: selection(context, 'checkoutRate', 'Checkouts'),
-      details: bestCheckoutRateDetail(stats),
-    }),
+    card(
+      'checkouts',
+      'Checkouts',
+      formatDoubleCheckout({
+        successes: stats.checkoutSuccesses,
+        attempts: stats.checkoutAttempts,
+      }),
+      {
+        timeline: selection(context, 'checkoutRate', 'Checkouts'),
+        details: bestCheckoutRateDetail(stats),
+      },
+    ),
     card('average', '3 dart Avg', formatAverage(stats.threeDartAverage), {
       timeline: selection(context, 'threeDartAverage', '3 dart Avg'),
       details: bestDetail(
@@ -492,10 +519,18 @@ export const buildTenUpOneDownCards = (stats: CheckoutPracticeStats): ProfileSta
   const context = checkoutContext(stats)
 
   return [
-    card('checkouts', 'Checkouts', formatCheckoutPercent(stats.checkoutRate), {
-      timeline: selection(context, 'checkoutRate', 'Checkouts'),
-      details: bestCheckoutRateDetail(stats),
-    }),
+    card(
+      'checkouts',
+      'Checkouts',
+      formatDoubleCheckout({
+        successes: stats.checkoutSuccesses,
+        attempts: stats.checkoutAttempts,
+      }),
+      {
+        timeline: selection(context, 'checkoutRate', 'Checkouts'),
+        details: bestCheckoutRateDetail(stats),
+      },
+    ),
     card('avg-checkouts', 'Checkouts / Game', formatAverage(stats.avgCheckoutsPerGame), {
       timeline: selection(context, 'avgCheckoutsPerGame', 'Checkouts / Game'),
       details: bestCheckoutsPerGameDetail(stats),

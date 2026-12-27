@@ -38,6 +38,7 @@ import { emptyBaseHitCounts, emptyHitCounts } from './hitOutcomeStats.ts'
 import { getSessionModeLabel } from './sessionLabels.ts'
 import {
   getHighestOneTwentyOneCheckoutTarget,
+  getOneTwentyOneCheckoutCounts,
   getOneTwentyOneCheckoutRate,
   getSessionCheckoutCount,
 } from './oneTwentyOneVisitStats.ts'
@@ -68,6 +69,8 @@ export interface CheckoutPracticeStats {
   label: string
   gameCount: number
   visitCount: number
+  checkoutSuccesses: number
+  checkoutAttempts: number
   checkoutRate: number | null
   /** Best single-session checkout rate. */
   bestCheckoutRate: number | null
@@ -300,6 +303,10 @@ const computeCheckoutPracticeStats = (
 
   const visits = modeSessions.flatMap((session) => getPrimaryPlayerVisits(session))
   const checkoutVisits = countCheckoutVisits(visits)
+  const checkoutCounts =
+    mode === GameModeId.OneTwentyOne
+      ? getOneTwentyOneCheckoutCounts(visits)
+      : { successes: checkoutVisits, attempts: visits.length }
   const checkoutsPerGame = modeSessions.map((session) => getSessionCheckoutCount(session))
   const checkoutRateForSession = (session: GameSession): number | null =>
     mode === GameModeId.OneTwentyOne
@@ -323,6 +330,8 @@ const computeCheckoutPracticeStats = (
     label: getSessionLabel(modeSessions, mode),
     gameCount: modeSessions.length,
     visitCount: visits.length,
+    checkoutSuccesses: checkoutCounts.successes,
+    checkoutAttempts: checkoutCounts.attempts,
     checkoutRate:
       mode === GameModeId.OneTwentyOne
         ? getOneTwentyOneCheckoutRate(visits)

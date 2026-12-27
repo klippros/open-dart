@@ -64,18 +64,29 @@ export const computePlayerStatsForVisits = (
   }
 }
 
+export interface LiveMatchCheckoutStats {
+  doubleCheckout: DoubleCheckoutStats
+  doubleCheckoutUnavailable: boolean
+}
+
 export const getLiveMatchDoubleCheckoutByPlayer = (
   players: { id: string }[],
   visits: Visit[],
   rules: CheckoutRules,
   doubleIn = false,
-): Record<string, DoubleCheckoutStats> =>
+): Record<string, LiveMatchCheckoutStats> =>
   Object.fromEntries(
-    players.map((player) => [
-      player.id,
-      computePlayerStatsForVisits(getPlayerVisits(visits, player.id), rules, doubleIn)
-        .doubleCheckout,
-    ]),
+    players.map((player) => {
+      const stats = computePlayerStatsForVisits(getPlayerVisits(visits, player.id), rules, doubleIn)
+
+      return [
+        player.id,
+        {
+          doubleCheckout: stats.doubleCheckout,
+          doubleCheckoutUnavailable: stats.doubleCheckoutUnavailable,
+        },
+      ]
+    }),
   )
 
 export const computeMatchPlayerStats = (session: GameSession): Record<string, PlayerMatchStats> => {
