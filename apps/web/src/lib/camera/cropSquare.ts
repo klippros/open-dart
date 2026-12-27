@@ -1,15 +1,8 @@
-/**
- * Ideal getUserMedia size — 360p class. Capture stays cheap; zoom still crops
- * from whatever the device actually opens.
- */
-export const CAMERA_CAPTURE_WIDTH = 640
-export const CAMERA_CAPTURE_HEIGHT = 360
-
-/** Max output size for the cropped dartboard square sent to peers (360p). */
-export const CAMERA_OUTPUT_SIZE = 360
+/** Max side length of the cropped dartboard square sent to peers. */
+export const CAMERA_OUTPUT_SIZE = 720
 
 /** Never upscale below this floor — tiny crops stay readable and cheap. */
-export const CAMERA_OUTPUT_MIN_SIZE = 180
+export const CAMERA_OUTPUT_MIN_SIZE = 360
 
 /**
  * Frames per second for crop canvas capture and the outbound RTP encoding.
