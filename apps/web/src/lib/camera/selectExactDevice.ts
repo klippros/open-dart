@@ -61,6 +61,26 @@ export const firstAvailableCameraDeviceId = (
     (device) => device.status === CameraDeviceStatus.Available && device.deviceId.trim() !== '',
   )?.deviceId ?? null
 
+/** Prefer the last confirmed camera when it is still available. */
+export const resolvePreferredCameraDeviceId = (
+  devices: readonly CameraDeviceOption[],
+  preferredDeviceId: string | null,
+): string | null => {
+  if (
+    preferredDeviceId !== null &&
+    devices.some(
+      (device) =>
+        device.deviceId === preferredDeviceId &&
+        device.status === CameraDeviceStatus.Available &&
+        device.deviceId.trim() !== '',
+    )
+  ) {
+    return preferredDeviceId
+  }
+
+  return firstAvailableCameraDeviceId(devices)
+}
+
 /**
  * Enumerate cameras, probing getUserMedia once when labels/ids are hidden
  * until the user grants permission (browsers return empty deviceId before that).

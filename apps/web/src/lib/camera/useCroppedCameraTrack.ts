@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   CAMERA_OUTPUT_FPS,
-  CAMERA_ZOOM_MIN,
-  drawCenteredCrop,
-  resolveCenteredCropWindow,
+  clampCameraCrop,
+  drawCrop,
   resolveCropOutputSize,
+  resolveCropWindow,
 } from './cropSquare'
+import type { CameraCrop, CropSquareSource } from './cropSquare'
 
 export interface UseCroppedCameraTrackOptions {
   /** Raw camera stream from getUserMedia. */
   sourceStream: MediaStream | null
-  zoom: number
+  crop: CameraCrop
   /** When false, the canvas loop pauses and the track stops producing new frames. */
   active: boolean
 }
@@ -20,15 +21,16 @@ export interface UseCroppedCameraTrackResult {
   canvasRef: React.RefObject<HTMLCanvasElement | null>
   croppedTrack: MediaStreamTrack | null
   previewStream: MediaStream | null
+  sourceSize: CropSquareSource | null
 }
 
 /**
- * Draws a centered 1:1 crop into an internal canvas and exposes a captureStream
+ * Draws a zoomed and panned 1:1 crop into an internal canvas and exposes a captureStream
  * track. Canvas size matches the real crop (never upscales past source side).
  */
 export const useCroppedCameraTrack = ({
   sourceStream,
-  zoom,
+  crop,
   active,
 }: UseCroppedCameraTrackOptions): UseCroppedCameraTrackResult => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
@@ -37,15 +39,17 @@ export const useCroppedCameraTrack = ({
   const ensureLoopRef = useRef<(() => void) | null>(null)
   const wasActiveRef = useRef(active)
   activeRef.current = active
-  const zoomRef = useRef(zoom)
-  zoomRef.current = zoom
+  const cropRef = useRef(clampCameraCrop(crop))
+  cropRef.current = clampCameraCrop(crop)
   const [croppedTrack, setCroppedTrack] = useState<MediaStreamTrack | null>(null)
   const [previewStream, setPreviewStream] = useState<MediaStream | null>(null)
+  const [sourceSize, setSourceSize] = useState<CropSquareSource | null>(null)
 
   useEffect(() => {
     if (sourceStream === null) {
       setCroppedTrack(null)
       setPreviewStream(null)
+      setSourceSize(null)
       paintFrameRef.current = null
       ensureLoopRef.current = null
       return undefined
@@ -75,19 +79,32 @@ export const useCroppedCameraTrack = ({
       }
     }
 
-    const syncCanvasSize = (): number => {
+    const readSourceSize = (): CropSquareSource | null => {
       const width = video.videoWidth
       const height = video.videoHeight
       if (width <= 0 || height <= 0) {
+        return null
+      }
+      return { width, height }
+    }
+
+    const syncCanvasSize = (): number => {
+      const size = readSourceSize()
+      if (size === null) {
         return canvas.width > 0 ? canvas.width : resolveCropOutputSize(0)
       }
-      const crop = resolveCenteredCropWindow({ width, height }, zoomRef.current)
-      const size = resolveCropOutputSize(crop.sw)
-      if (canvas.width !== size || canvas.height !== size) {
-        canvas.width = size
-        canvas.height = size
+      setSourceSize((current) =>
+        current !== null && current.width === size.width && current.height === size.height
+          ? current
+          : size,
+      )
+      const cropWindow = resolveCropWindow(size, cropRef.current)
+      const outputSize = resolveCropOutputSize(cropWindow.sw)
+      if (canvas.width !== outputSize || canvas.height !== outputSize) {
+        canvas.width = outputSize
+        canvas.height = outputSize
       }
-      return size
+      return outputSize
     }
 
     const paintFrame = (): void => {
@@ -98,8 +115,8 @@ export const useCroppedCameraTrack = ({
       if (ctx === null) {
         return
       }
-      const size = syncCanvasSize()
-      drawCenteredCrop(ctx, video, zoomRef.current, size)
+      const outputSize = syncCanvasSize()
+      drawCrop(ctx, video, cropRef.current, outputSize)
     }
     paintFrameRef.current = paintFrame
 
@@ -191,13 +208,14 @@ export const useCroppedCameraTrack = ({
       ensureLoopRef.current = null
       setCroppedTrack(null)
       setPreviewStream(null)
+      setSourceSize(null)
     }
   }, [sourceStream])
 
   useEffect(() => {
-    zoomRef.current = Math.max(CAMERA_ZOOM_MIN, zoom)
+    cropRef.current = clampCameraCrop(crop)
     paintFrameRef.current?.()
-  }, [zoom])
+  }, [crop])
 
   useEffect(() => {
     const becameActive = active && !wasActiveRef.current
@@ -208,5 +226,5 @@ export const useCroppedCameraTrack = ({
     }
   }, [active])
 
-  return { canvasRef, croppedTrack, previewStream }
+  return { canvasRef, croppedTrack, previewStream, sourceSize }
 }

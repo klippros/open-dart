@@ -32,6 +32,9 @@ export const MatchCameraMenuContent = () => {
     draftDirty,
     zoom,
     setZoom,
+    crop,
+    setCrop,
+    previewSourceSize,
     canvasRef,
     previewStream,
     previewError,
@@ -108,7 +111,14 @@ export const MatchCameraMenuContent = () => {
   return (
     <Stack gap={3}>
       <Box position="relative">
-        <MatchCameraPreview canvasRef={canvasRef} stream={previewStream} overlay={pausedOverlay} />
+        <MatchCameraPreview
+          canvasRef={canvasRef}
+          stream={previewStream}
+          overlay={pausedOverlay}
+          crop={crop}
+          sourceSize={previewSourceSize}
+          onCropChange={setCrop}
+        />
 
         {showZoom ? (
           <Box
