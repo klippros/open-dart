@@ -1,7 +1,6 @@
 import { Grid, Stack } from '@chakra-ui/react'
 import { VisitDartSlotCard } from '../Scoreboard/VisitDartSlotCard'
 import { PressScaleButton } from '../PressScaleButton/PressScaleButton'
-import { usePadClickGuard } from '../../hooks/usePadClickGuard'
 import { undoButtonHeight } from '../../layout'
 import { scoringActionTypeProps } from '../../scoringType'
 import { useUiSounds } from '../../hooks/useUiSounds'
@@ -22,7 +21,6 @@ export const TenUpOneDownDartPicker = ({
   undoDisabled = inputDisabled,
 }: TenUpOneDownDartPickerProps) => {
   const { playHit, playMiss } = useUiSounds()
-  const { markPointerDown, acceptClick } = usePadClickGuard()
   const cardVariant = inputDisabled ? 'empty' : 'selectable'
 
   return (
@@ -36,21 +34,10 @@ export const TenUpOneDownDartPicker = ({
           showArrow={false}
           disabled={inputDisabled}
           ariaLabel={`Failed checkout on ${checkoutTarget}`}
-          onPointerDown={
-            inputDisabled
-              ? undefined
-              : () => {
-                  markPointerDown('failed')
-                }
-          }
           onClick={
             inputDisabled
               ? undefined
-              : (event) => {
-                  if (!acceptClick('failed', event.detail)) {
-                    return
-                  }
-
+              : () => {
                   playMiss()
                   onVisitScore(0)
                 }
@@ -64,21 +51,10 @@ export const TenUpOneDownDartPicker = ({
           showArrow={false}
           disabled={inputDisabled}
           ariaLabel={`Checkout ${checkoutTarget}`}
-          onPointerDown={
-            inputDisabled
-              ? undefined
-              : () => {
-                  markPointerDown('checkout')
-                }
-          }
           onClick={
             inputDisabled
               ? undefined
-              : (event) => {
-                  if (!acceptClick('checkout', event.detail)) {
-                    return
-                  }
-
+              : () => {
                   playHit()
                   onVisitScore(checkoutTarget)
                 }
@@ -92,16 +68,7 @@ export const TenUpOneDownDartPicker = ({
         h={undoButtonHeight}
         {...scoringActionTypeProps}
         disabled={undoDisabled}
-        onPointerDown={() => {
-          markPointerDown('undo')
-        }}
-        onClick={(event) => {
-          if (!acceptClick('undo', event.detail)) {
-            return
-          }
-
-          onUndo()
-        }}
+        onClick={onUndo}
       >
         Undo visit
       </PressScaleButton>

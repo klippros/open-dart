@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { PointerEventHandler } from 'react'
 import { PRESS_SCALE_ACTIVE, pressTargetProps } from './pressScale'
 
@@ -18,6 +18,7 @@ export interface UsePressScaleResult {
     onPointerDown: PointerEventHandler
     onPointerUp: PointerEventHandler
     onPointerCancel: PointerEventHandler
+    onLostPointerCapture: PointerEventHandler
   }
 }
 
@@ -42,6 +43,33 @@ export const usePressScale = ({
     }
   }
 
+  useEffect(() => {
+    if (!disabled) {
+      return
+    }
+
+    setHovered(false)
+    setPressed(false)
+  }, [disabled])
+
+  useEffect(() => {
+    if (!pressed) {
+      return undefined
+    }
+
+    const clearPressed = () => {
+      setPressed(false)
+    }
+
+    window.addEventListener('pointerup', clearPressed)
+    window.addEventListener('pointercancel', clearPressed)
+
+    return () => {
+      window.removeEventListener('pointerup', clearPressed)
+      window.removeEventListener('pointercancel', clearPressed)
+    }
+  }, [pressed])
+
   return {
     scale,
     pressTargetProps,
@@ -59,12 +87,16 @@ export const usePressScale = ({
         if (disabled || event.button !== 0) {
           return
         }
+
         setPressed(true)
       },
       onPointerUp: () => {
         setPressed(false)
       },
       onPointerCancel: () => {
+        setPressed(false)
+      },
+      onLostPointerCapture: () => {
         setPressed(false)
       },
     },
