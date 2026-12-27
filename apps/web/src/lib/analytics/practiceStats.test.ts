@@ -71,6 +71,8 @@ describe('practiceStats', () => {
       expect.objectContaining({
         mode: GameModeId.OneTwentyOne,
         checkoutRate: 50,
+        checkoutSuccesses: 1,
+        checkoutAttempts: 2,
         gameCount: 1,
         visitCount: 2,
         avgCheckoutsPerGame: 1,
@@ -116,6 +118,8 @@ describe('practiceStats', () => {
       expect.objectContaining({
         mode: GameModeId.TenUpOneDown,
         checkoutRate: 50,
+        checkoutSuccesses: 1,
+        checkoutAttempts: 2,
         highestCheckout: 60,
       }),
     ])

@@ -334,8 +334,14 @@ describe('matchPlayerStats', () => {
     )
 
     expect(checkoutByPlayer).toEqual({
-      'player-1': { attempts: 2, successes: 1 },
-      'player-2': { attempts: 1, successes: 1 },
+      'player-1': {
+        doubleCheckout: { attempts: 2, successes: 1 },
+        doubleCheckoutUnavailable: false,
+      },
+      'player-2': {
+        doubleCheckout: { attempts: 1, successes: 1 },
+        doubleCheckoutUnavailable: false,
+      },
     })
   })
 })

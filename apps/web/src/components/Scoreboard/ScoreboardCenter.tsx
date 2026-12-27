@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { Stack } from '@chakra-ui/react'
 import { getAroundTheClockLiveStats } from '@open-dart/analytics/aroundTheClockStats'
 import { getBigNumbersLiveStats } from '@open-dart/analytics/bigNumbersVisitStats'
-import type { DoubleCheckoutStats } from '@open-dart/analytics/doubleCheckoutStats'
+import type { LiveMatchCheckoutStats } from '../../lib/analytics/matchPlayerStats'
 import {
   getNinetyNineDartsLiveScoreMetrics,
   getNinetyNineDartsLiveStats,
@@ -58,7 +58,7 @@ export interface ScoreboardCenterProps {
   mode: GameModeIdType
   players: ScoreboardPlayerEntry[]
   legAndMatchAverages: Record<string, { leg: number | null; match: number | null }>
-  matchCheckoutByPlayer?: Record<string, DoubleCheckoutStats>
+  matchCheckoutByPlayer?: Record<string, LiveMatchCheckoutStats>
   activePlayer: ScoreboardPlayerEntry | undefined
   pendingDarts: DartThrow[]
   visits: Visit[]

@@ -10,6 +10,7 @@ import {
 
 export interface TenUpOneDownSingleSessionStats {
   checkouts: number
+  checkoutAttempts: number
   visitCount: number
   checkoutRate: number | null
   highestCheckout: number | null
@@ -26,6 +27,7 @@ export const computeTenUpOneDownSingleSessionStats = (
 
   return {
     checkouts: countCheckoutVisits(visits),
+    checkoutAttempts: visits.length,
     visitCount: visits.length,
     checkoutRate: getSessionCheckoutRate(session),
     highestCheckout: getHighestCheckout(visits),
