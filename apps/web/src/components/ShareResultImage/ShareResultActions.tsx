@@ -2,7 +2,13 @@ import { Stack } from '@chakra-ui/react'
 import { useEffect, useRef } from 'react'
 import type { RefObject } from 'react'
 import { ShareResultButton } from './ShareResultButton'
-import { captureElementAsPngBlob, supportsDistinctShareAction } from './shareElementAsImage'
+import { supportsDistinctShareAction } from './shareElementAsImage'
+import {
+  invalidateShareCapture,
+  observeShareRootChanges,
+  shareImageFileNameParts,
+  startShareCapture,
+} from './shareCaptureCache'
 
 export interface ShareResultActionsProps {
   shareRootRef: RefObject<HTMLElement | null>
@@ -10,33 +16,6 @@ export interface ShareResultActionsProps {
   fileNameParts?: (string | null | undefined)[]
   /** Explicit filename override (tests). */
   fileName?: string
-}
-
-const startCapture = (
-  shareRootRef: RefObject<HTMLElement | null>,
-  preparedRef: { current: Promise<Blob> | null },
-): Promise<Blob> => {
-  if (preparedRef.current !== null) {
-    return preparedRef.current
-  }
-
-  const source = shareRootRef.current
-
-  if (source === null) {
-    return Promise.reject(new Error('Share root unavailable'))
-  }
-
-  const capturePromise = (async () => {
-    try {
-      return await captureElementAsPngBlob(source)
-    } catch (error) {
-      preparedRef.current = null
-      throw error
-    }
-  })()
-
-  preparedRef.current = capturePromise
-  return capturePromise
 }
 
 /** Share (OS sheet / clipboard) plus Save (download) for desktop share sheets without Save. */
@@ -49,22 +28,59 @@ export const ShareResultActions = ({
   // Hide Share when it cannot open a file share sheet (or desktop clipboard copy).
   const showShare = supportsDistinctShareAction()
 
-  const getImageBlob = (): Promise<Blob> => startCapture(shareRootRef, preparedRef)
+  const getImageBlob = (): Promise<Blob> =>
+    startShareCapture(() => shareRootRef.current, preparedRef)
+
+  const getFileNameParts = (): (string | null | undefined)[] =>
+    shareImageFileNameParts(fileNameParts, shareRootRef.current)
 
   useEffect(() => {
-    // Warm the PNG before tap so Android still has user activation for share().
-    const frame = window.requestAnimationFrame(() => {
-      void (async () => {
-        try {
-          await startCapture(shareRootRef, preparedRef)
-        } catch {
-          // Retried on button click.
-        }
-      })()
-    })
+    let cancelled = false
+    let frame = 0
+    let disconnectObserver: (() => void) | undefined
+
+    const scheduleWarmCapture = () => {
+      if (cancelled) {
+        return
+      }
+
+      window.cancelAnimationFrame(frame)
+      // Warm the PNG before tap so Android still has user activation for share().
+      frame = window.requestAnimationFrame(() => {
+        frame = 0
+        void (async () => {
+          try {
+            await startShareCapture(() => shareRootRef.current, preparedRef)
+          } catch {
+            // Retried on button click.
+          }
+        })()
+      })
+    }
+
+    const attachObserver = () => {
+      disconnectObserver?.()
+      disconnectObserver = undefined
+
+      const root = shareRootRef.current
+
+      if (root === null) {
+        return
+      }
+
+      disconnectObserver = observeShareRootChanges(root, () => {
+        invalidateShareCapture(preparedRef)
+        scheduleWarmCapture()
+      })
+    }
+
+    attachObserver()
+    scheduleWarmCapture()
 
     return () => {
+      cancelled = true
       window.cancelAnimationFrame(frame)
+      disconnectObserver?.()
       preparedRef.current = null
     }
   }, [shareRootRef])
@@ -75,14 +91,14 @@ export const ShareResultActions = ({
         <ShareResultButton
           getImageBlob={getImageBlob}
           mode="share"
-          fileNameParts={fileNameParts}
+          getFileNameParts={getFileNameParts}
           fileName={fileName}
         />
       )}
       <ShareResultButton
         getImageBlob={getImageBlob}
         mode="save"
-        fileNameParts={fileNameParts}
+        getFileNameParts={getFileNameParts}
         fileName={fileName}
       />
     </Stack>
