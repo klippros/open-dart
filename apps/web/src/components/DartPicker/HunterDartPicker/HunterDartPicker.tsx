@@ -39,9 +39,6 @@ const parseOutcome = (value: string): HunterOutcome | null => (isSwipeOutcome(va
 const toneForOutcome = (outcome: HunterOutcome): 'red' | 'green' =>
   outcome === HunterOutcome.Miss ? 'red' : 'green'
 
-const getOutcomeSlotSize = (outcome: HunterOutcome): 'fluid' | 'fluidHalf' =>
-  outcome === HunterOutcome.Double || outcome === HunterOutcome.Triple ? 'fluidHalf' : 'fluid'
-
 const outcomeFlex = (outcome: HunterOutcome): string =>
   outcome === HunterOutcome.Double || outcome === HunterOutcome.Triple ? '0.5 1 0' : '1 1 0'
 
@@ -146,7 +143,7 @@ export const HunterDartPicker = ({
                           label={isSelected ? HUNTER_OUTCOME_LABELS[outcome] : null}
                           variant={isSelected ? 'thrown' : 'empty'}
                           tone={isSelected ? toneForOutcome(outcome) : 'neutral'}
-                          size={getOutcomeSlotSize(outcome)}
+                          size="fluid"
                           showArrow={false}
                         />
                       </Stack>
@@ -174,7 +171,7 @@ export const HunterDartPicker = ({
                         label={HUNTER_OUTCOME_LABELS[outcome]}
                         variant={showActiveChrome ? 'selectable' : 'empty'}
                         tone={showActiveChrome ? toneForOutcome(outcome) : 'neutral'}
-                        size={getOutcomeSlotSize(outcome)}
+                        size="fluid"
                         showArrow={false}
                         disabled={!tapTarget}
                         ariaLabel={`${HUNTER_OUTCOME_LABELS[outcome]} on ${aimFieldNumber}, dart ${slotIndex + 1}`}
