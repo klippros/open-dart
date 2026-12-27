@@ -89,7 +89,7 @@ export const HunterBoardPanel = ({
 
   const board = (
     <Box w="full" display="flex" justifyContent="center">
-      <Box w="min(100%, 25dvh)" maxH="25dvh" aspectRatio={1}>
+      <Box w="min(100%, 35dvh)" maxH="35dvh" aspectRatio={1}>
         <svg
           viewBox={`0 0 ${DARTBOARD_VIEWBOX_SIZE} ${DARTBOARD_VIEWBOX_SIZE}`}
           width="100%"
@@ -218,11 +218,6 @@ export const HunterBoardPanel = ({
     >
       {board}
 
-      <Flex align="flex-start" justify="space-between" gap={4} w="full" minW={0}>
-        {leftStats}
-        {rightStats}
-      </Flex>
-
       <Flex align="stretch" gap={2} w="full" minW={0}>
         {players.map((player, index) => (
           <Box key={player.playerId} flex="1 1 0" minW={0} w="50%">
@@ -239,6 +234,11 @@ export const HunterBoardPanel = ({
             />
           </Box>
         ))}
+      </Flex>
+
+      <Flex align="flex-start" justify="space-between" gap={4} w="full" minW={0}>
+        {leftStats}
+        {rightStats}
       </Flex>
     </Flex>
   )
