@@ -1,3 +1,4 @@
+import { beginCaptureSession, endCaptureSession } from '../audio/playbackContext'
 import { CAMERA_CAPTURE_HEIGHT, CAMERA_CAPTURE_WIDTH, CAMERA_OUTPUT_FPS } from './cropSquare'
 
 export enum CameraDeviceStatus {
@@ -80,10 +81,16 @@ export const listVideoInputDevices = async (
     return devices
   }
 
-  const probe = await mediaDevices.getUserMedia({ video: true, audio: false })
-  probe.getTracks().forEach((track) => {
-    track.stop()
-  })
+  beginCaptureSession()
+
+  try {
+    const probe = await mediaDevices.getUserMedia({ video: true, audio: false })
+    probe.getTracks().forEach((track) => {
+      track.stop()
+    })
+  } finally {
+    endCaptureSession()
+  }
 
   devices = await read()
   return devices

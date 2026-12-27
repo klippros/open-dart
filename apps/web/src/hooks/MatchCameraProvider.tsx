@@ -40,6 +40,7 @@ import {
   resolveTransmitPauseTransition,
 } from '../lib/camera/transmitPause'
 import { waitForTrack } from '../lib/camera/waitForTrack'
+import { beginCaptureSession, endCaptureSession } from '../lib/audio/playbackContext'
 import { MatchCameraContext, MatchCameraSourceKind } from './matchCameraContext'
 import type { MatchCameraConfirmedSource, MatchCameraSessionBinding } from './matchCameraContext'
 
@@ -54,6 +55,15 @@ const stopStreamTracks = (stream: MediaStream | null): void => {
   stream?.getTracks().forEach((track) => {
     track.stop()
   })
+}
+
+const stopCapturedStream = (stream: MediaStream | null): void => {
+  if (stream === null) {
+    return
+  }
+
+  stopStreamTracks(stream)
+  endCaptureSession()
 }
 
 export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
@@ -275,13 +285,13 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
   draftPreviewStreamRef.current = draftPreviewStream
 
   const stopLiveCapture = useCallback(() => {
-    stopStreamTracks(liveStreamRef.current)
+    stopCapturedStream(liveStreamRef.current)
     liveStreamRef.current = null
     setLiveStream(null)
   }, [])
 
   const stopDraftPreview = useCallback(() => {
-    stopStreamTracks(draftPreviewStreamRef.current)
+    stopCapturedStream(draftPreviewStreamRef.current)
     draftPreviewStreamRef.current = null
     setDraftPreviewStream(null)
   }, [])
@@ -380,11 +390,16 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
     setLocalTransmitPaused(false)
   }, [setLocalTransmitPaused])
 
-  const openExactDevice = useCallback(
-    (deviceId: string): Promise<MediaStream> =>
-      navigator.mediaDevices.getUserMedia(buildExactVideoConstraints(deviceId)),
-    [],
-  )
+  const openExactDevice = useCallback(async (deviceId: string): Promise<MediaStream> => {
+    beginCaptureSession()
+
+    try {
+      return await navigator.mediaDevices.getUserMedia(buildExactVideoConstraints(deviceId))
+    } catch (error) {
+      endCaptureSession()
+      throw error
+    }
+  }, [])
 
   const refreshDevices = useCallback(async (options?: { requestPermission?: boolean }) => {
     if (typeof navigator === 'undefined' || navigator.mediaDevices === undefined) {
@@ -463,14 +478,14 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
 
       const track = stream.getVideoTracks()[0]
       if (track === undefined) {
-        stopStreamTracks(stream)
+        stopCapturedStream(stream)
         setPreviewError('Camera track unavailable')
         return false
       }
 
       const previousLive = liveStreamRef.current
       if (previousLive !== null && previousLive !== stream) {
-        stopStreamTracks(previousLive)
+        stopCapturedStream(previousLive)
       }
       liveStreamRef.current = stream
       setLiveStream(stream)
@@ -852,7 +867,7 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
       try {
         const stream = await openExactDevice(pendingDeviceId)
         if (cancelled) {
-          stopStreamTracks(stream)
+          stopCapturedStream(stream)
           return
         }
         stopDraftPreview()
@@ -1237,8 +1252,10 @@ export const MatchCameraProvider = ({ children }: { children: ReactNode }) => {
     const onPageHide = (): void => {
       if (confirmedRef.current !== null) {
         sendCamera({ kind: CameraMessageKind.ClearConfirmed })
-        stopStreamTracks(liveStreamRef.current)
-        stopStreamTracks(draftPreviewStreamRef.current)
+        stopCapturedStream(liveStreamRef.current)
+        stopCapturedStream(draftPreviewStreamRef.current)
+        liveStreamRef.current = null
+        draftPreviewStreamRef.current = null
       }
       if (watchingRef.current) {
         sendCamera({ kind: CameraMessageKind.WatchStop })

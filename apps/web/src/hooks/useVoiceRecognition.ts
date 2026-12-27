@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import type { AppGameController } from '@open-dart/game/game/createSession'
+import { beginCaptureSession, endCaptureSession } from '../lib/audio/playbackContext'
 import { subscribeCalloutActivity } from '../lib/scoreCaller/speakCallout'
 import {
   VOICE_CALLER_RESUME_MS,
@@ -447,6 +448,7 @@ export const useVoiceRecognition = ({
     }
 
     let cancelled = false
+    beginCaptureSession()
 
     const controller = createSpeechRecognitionController({
       lang: 'en-US',
@@ -586,6 +588,7 @@ export const useVoiceRecognition = ({
       controller.stop()
       recognitionRef.current = null
       isolationRef.current = createCommandIsolationState()
+      endCaptureSession()
     }
   }, [enabled, modeSupportsVoice, setStatus, setEnabled])
 }
