@@ -9,6 +9,14 @@ import {
   CompactVisitHistoryCard,
 } from './CompactVisitHistoryCard'
 import { getCompactVisitHistoryCards } from './compactVisitHistoryCards'
+import {
+  getVisitHistoryFadeMask,
+  getVisitHistoryOverflowFades,
+  getVisitHistoryWheelScrollLeft,
+  visitHistoryIsAtEnd,
+  visitHistoryOverflows,
+} from './compactVisitHistoryScroll'
+import type { VisitHistoryOverflowFades } from './compactVisitHistoryScroll'
 
 /** Width of the visit-card strip inside a score panel / shared board. */
 export const COMPACT_VISIT_HISTORY_BAND_WIDTH = '80%'
@@ -31,7 +39,7 @@ export interface CompactVisitHistoryRowProps {
   align?: CompactVisitHistoryAlign
 }
 
-const LEFT_FADE_MASK = 'linear-gradient(to right, transparent 0%, black 1.25rem, black 100%)'
+const NO_FADES: VisitHistoryOverflowFades = { fadeLeft: false, fadeRight: false }
 
 const bandMarginProps = (align: CompactVisitHistoryAlign) => {
   if (align === 'start') {
@@ -42,6 +50,12 @@ const bandMarginProps = (align: CompactVisitHistoryAlign) => {
   }
   return { mx: 'auto' as const }
 }
+
+const readScrollMetrics = (viewport: HTMLDivElement) => ({
+  scrollLeft: viewport.scrollLeft,
+  clientWidth: viewport.clientWidth,
+  scrollWidth: viewport.scrollWidth,
+})
 
 export const CompactVisitHistoryRow = ({
   mode,
@@ -65,14 +79,32 @@ export const CompactVisitHistoryRow = ({
   })
   const viewportRef = useRef<HTMLDivElement>(null)
   const trackRef = useRef<HTMLDivElement>(null)
+  const previousEntryCountRef = useRef(0)
+  const pinToNewestRef = useRef(true)
   const [overflows, setOverflows] = useState(false)
+  const [fades, setFades] = useState<VisitHistoryOverflowFades>(NO_FADES)
   const bandMargins = bandMarginProps(align)
+  const entryCount = cards.length + (showWaitingVisit ? 1 : 0)
+  const isEmpty = entryCount === 0
+  const fadeMask = getVisitHistoryFadeMask(fades)
 
-  const isEmpty = cards.length === 0 && !showWaitingVisit
+  const syncScrollChrome = (viewport: HTMLDivElement) => {
+    const metrics = readScrollMetrics(viewport)
+    setOverflows(visitHistoryOverflows(metrics))
+    setFades(getVisitHistoryOverflowFades(metrics))
+  }
+
+  const scrollToNewest = (viewport: HTMLDivElement) => {
+    viewport.scrollLeft = viewport.scrollWidth
+    syncScrollChrome(viewport)
+  }
 
   useLayoutEffect(() => {
     if (isEmpty) {
+      previousEntryCountRef.current = 0
+      pinToNewestRef.current = true
       setOverflows(false)
+      setFades(NO_FADES)
       return undefined
     }
 
@@ -82,18 +114,61 @@ export const CompactVisitHistoryRow = ({
       return undefined
     }
 
-    const updateOverflow = () => {
-      setOverflows(track.scrollWidth > viewport.clientWidth + 1)
+    const entryAdded = entryCount > previousEntryCountRef.current
+    previousEntryCountRef.current = entryCount
+
+    if (entryAdded) {
+      pinToNewestRef.current = true
     }
 
-    updateOverflow()
-    const observer = new ResizeObserver(updateOverflow)
+    if (pinToNewestRef.current) {
+      scrollToNewest(viewport)
+    } else {
+      syncScrollChrome(viewport)
+    }
+
+    const observer = new ResizeObserver(() => {
+      const current = viewportRef.current
+      if (current === null) {
+        return
+      }
+
+      if (pinToNewestRef.current || visitHistoryIsAtEnd(readScrollMetrics(current))) {
+        pinToNewestRef.current = true
+        current.scrollLeft = current.scrollWidth
+      }
+      syncScrollChrome(current)
+    })
     observer.observe(viewport)
     observer.observe(track)
+
+    const handleWheel = (event: WheelEvent) => {
+      const current = viewportRef.current
+      if (current === null) {
+        return
+      }
+
+      const nextScrollLeft = getVisitHistoryWheelScrollLeft(
+        readScrollMetrics(current),
+        event.deltaX,
+        event.deltaY,
+      )
+      if (nextScrollLeft === null) {
+        return
+      }
+
+      event.preventDefault()
+      current.scrollLeft = nextScrollLeft
+      syncScrollChrome(current)
+    }
+
+    viewport.addEventListener('wheel', handleWheel, { passive: false })
+
     return () => {
       observer.disconnect()
+      viewport.removeEventListener('wheel', handleWheel)
     }
-  }, [isEmpty, cards.length, showWaitingVisit])
+  }, [isEmpty, entryCount, overflows])
 
   // Keep the row height before the first card so the score card doesn't jump.
   if (isEmpty) {
@@ -119,21 +194,29 @@ export const CompactVisitHistoryRow = ({
     >
       <Flex
         ref={viewportRef}
-        overflow="hidden"
+        overflowX="auto"
+        overflowY="hidden"
+        className="hide-scrollbar"
         w="full"
         minW={0}
-        // flex-end keeps the newest (right) visible once the track overflows;
-        // mx=auto on the track centers while there is free space.
-        justify="flex-end"
+        justify={overflows ? 'flex-start' : 'center'}
         py={0.5}
+        css={{
+          overscrollBehaviorX: 'contain',
+          WebkitOverflowScrolling: 'touch',
+        }}
         style={
-          overflows
-            ? {
-                maskImage: LEFT_FADE_MASK,
-                WebkitMaskImage: LEFT_FADE_MASK,
+          fadeMask === undefined
+            ? undefined
+            : {
+                maskImage: fadeMask,
+                WebkitMaskImage: fadeMask,
               }
-            : undefined
         }
+        onScroll={(event) => {
+          pinToNewestRef.current = visitHistoryIsAtEnd(readScrollMetrics(event.currentTarget))
+          syncScrollChrome(event.currentTarget)
+        }}
       >
         <Flex
           ref={trackRef}
@@ -141,7 +224,6 @@ export const CompactVisitHistoryRow = ({
           align="stretch"
           flexShrink={0}
           minH={COMPACT_VISIT_CARD_MIN_HEIGHT}
-          mx="auto"
         >
           {cards.map((card) => (
             <CompactVisitHistoryCard key={card.id} card={card} />

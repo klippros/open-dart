@@ -321,7 +321,7 @@ const cardsFromAroundTheClock = ({
 
   const completed = getAroundTheClockCompletedTargets(withPending, aimMode)
 
-  // Chronological: oldest left, newest right (overflow clips the left).
+  // Chronological: oldest left, newest right.
   return completed.map((target, index) => {
     const dartsLabel = target.dartsToHit === 1 ? '1 dart' : `${target.dartsToHit} darts`
 
@@ -396,7 +396,7 @@ const cardsFromVisits = (args: GetCompactVisitHistoryCardsArgs): CompactVisitCar
     cards.push(...cardsFromJdcPendingDoubles(nextVisitIndex, pendingDarts))
   }
 
-  // Chronological: oldest left, newest right (overflow clips the left).
+  // Chronological: oldest left, newest right.
   return cards
 }
 
