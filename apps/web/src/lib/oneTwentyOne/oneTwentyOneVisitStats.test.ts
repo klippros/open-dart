@@ -145,7 +145,7 @@ describe('oneTwentyOneVisitStats', () => {
       checkouts: 2,
       checkoutAttempts: 2,
       visitCount: 2,
-      threeDartAverage: 130.5,
+      threeDartAverage: 391.5,
       checkoutRate: 100,
       highestCheckout: 140,
     })

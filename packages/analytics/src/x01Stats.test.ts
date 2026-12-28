@@ -175,7 +175,7 @@ describe('computeX01Stats best leg pairing', () => {
         id: 'shorter',
         visits: [
           sampleVisit({
-            visitScore: 100,
+            visitScore: 60,
             darts: [
               numberDart(20, DartMultiplier.Triple),
               numberDart(20, DartMultiplier.Single),
@@ -194,7 +194,7 @@ describe('computeX01Stats best leg pairing', () => {
       }),
     ])
 
-    // longer: avg 60 over 9 darts; shorter: avg 60 over 4 darts
+    // longer: avg 60 over 9 darts; shorter: 80 points over 4 effective darts = 60
     expect(stats.fiveOhOne.bestLegAverage).toBe(60)
     expect(stats.fiveOhOne.bestLegDarts).toBe(4)
   })

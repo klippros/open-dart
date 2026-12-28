@@ -70,10 +70,10 @@ describe('x01Stats', () => {
       }),
     ])
 
-    expect(stats.fiveOhOne.threeDartAverage).toBe(85)
+    expect(stats.fiveOhOne.threeDartAverage).toBeCloseTo(92.73, 1)
     expect(stats.fiveOhOne.threeDartAverageUntil170).toBe(90)
-    expect(stats.fiveOhOne.threeDartAverageUntilDouble).toBe(85)
-    expect(stats.fiveOhOne.bestLegAverage).toBe(85)
+    expect(stats.fiveOhOne.threeDartAverageUntilDouble).toBeCloseTo(92.73, 1)
+    expect(stats.fiveOhOne.bestLegAverage).toBeCloseTo(92.73, 1)
     expect(stats.fiveOhOne.checkoutLegCount).toBe(1)
     expect(stats.oneSeventy.legCount).toBe(0)
     expect(stats.all.legCount).toBe(1)
@@ -130,8 +130,8 @@ describe('x01Stats', () => {
     ])
 
     expect(stats.fiveOhOne.legCount).toBe(1)
-    expect(stats.fiveOhOne.threeDartAverage).toBe(75)
-    expect(stats.fiveOhOne.bestLegAverage).toBe(75)
+    expect(stats.fiveOhOne.threeDartAverage).toBe(90)
+    expect(stats.fiveOhOne.bestLegAverage).toBe(90)
     expect(stats.fiveOhOne.avgDarts).toBe(3)
     expect(stats.fiveOhOne.lastPlayedAt).toBe('2026-01-01T10:00:00.000Z')
 
@@ -240,8 +240,8 @@ describe('x01Stats', () => {
       }),
     ])
 
-    expect(stats.fiveOhOne.threeDartAverage).toBe(76)
-    expect(stats.fiveOhOne.bestLegAverage).toBe(100)
+    expect(stats.fiveOhOne.threeDartAverage).toBeCloseTo(103.64, 1)
+    expect(stats.fiveOhOne.bestLegAverage).toBeCloseTo(128.57, 1)
   })
 
   it('averages darts for checked-out legs within each x01 group', () => {
@@ -327,12 +327,12 @@ describe('x01Stats', () => {
       }),
     ])
 
-    // Visit-weighted: (100+100+100+40+40) / 5 = 76
-    expect(stats.fiveOhOne.threeDartAverage).toBe(76)
+    // 380 points over 12 effective darts: (380 / 12) * 3 = 95
+    expect(stats.fiveOhOne.threeDartAverage).toBe(95)
     expect(stats.fiveOhOne.legCount).toBe(2)
     expect(stats.fiveOhOne.checkoutLegCount).toBe(2)
-    // Hot leg average is 100, not the blended match average of 76
-    expect(stats.fiveOhOne.bestLegAverage).toBe(100)
+    // Hot leg: 300 points over 8 effective darts = 112.5
+    expect(stats.fiveOhOne.bestLegAverage).toBe(112.5)
     // Leg 1: 2+1+2 = 5 darts; leg 2: 2+1 = 3 darts → avg 4
     expect(stats.fiveOhOne.avgDarts).toBe(4)
   })
@@ -513,8 +513,8 @@ describe('x01Stats', () => {
 
     expect(filtered.fiveOhOne.legCount).toBe(1)
     expect(filtered.fiveOhOne.checkoutLegCount).toBe(1)
-    expect(filtered.fiveOhOne.threeDartAverage).toBe(70)
-    expect(filtered.fiveOhOne.bestLegAverage).toBe(70)
+    expect(filtered.fiveOhOne.threeDartAverage).toBe(105)
+    expect(filtered.fiveOhOne.bestLegAverage).toBe(105)
     expect(filtered.fiveOhOne.thrown180).toBe(0)
     expect(filtered.fiveOhOne.highestVisit).toBe(100)
     expect(filtered.fiveOhOne.highestCheckout).toBe(40)

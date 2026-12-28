@@ -72,9 +72,9 @@ describe('matchPlayerStats', () => {
     expect(stats.highestVisit).toBe(180)
     expect(stats.highestCheckout).toBe(121)
     expect(stats.checkouts100Plus).toBe(1)
-    expect(stats.threeDartAverage).toBeCloseTo(100.33, 1)
+    expect(stats.threeDartAverage).toBeCloseTo(112.88, 1)
     expect(stats.threeDartAverageUntil170).toBe(90)
-    expect(stats.threeDartAverageUntilDouble).toBeCloseTo(100.33, 1)
+    expect(stats.threeDartAverageUntilDouble).toBeCloseTo(112.88, 1)
   })
 
   it('excludes checkout-range visits from the average until 170', () => {
@@ -94,9 +94,9 @@ describe('matchPlayerStats', () => {
       { doubleIn: false, doubleOut: true },
     )
 
-    expect(stats.threeDartAverage).toBe(85)
+    expect(stats.threeDartAverage).toBeCloseTo(92.73, 1)
     expect(stats.threeDartAverageUntil170).toBe(90)
-    expect(stats.threeDartAverageUntilDouble).toBe(85)
+    expect(stats.threeDartAverageUntilDouble).toBeCloseTo(92.73, 1)
   })
 
   it('excludes visits that start on a one-dart double from the average until double', () => {

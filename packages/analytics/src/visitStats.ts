@@ -2,7 +2,11 @@ import type { Player } from '@open-dart/game/types/player.ts'
 import { PlayerKind } from '@open-dart/game/types/player.ts'
 import type { GameSession } from '@open-dart/game/types/gameSession.ts'
 import type { Visit } from '@open-dart/game/types/visit.ts'
-import { getVisitDartCount, isCountingVisit } from '@open-dart/game/types/visit.ts'
+import {
+  VISIT_SCORE_DART_COUNT,
+  getVisitDartCount,
+  isCountingVisit,
+} from '@open-dart/game/types/visit.ts'
 import { MAX_CHECKOUT_SCORE } from '@open-dart/game/checkout/checkoutSuggestions.ts'
 import { isSingleDartDoubleFinish } from '@open-dart/game/checkout/checkoutFallback.ts'
 import { getVisitsForLeg } from '@open-dart/game/game/matchLegs.ts'
@@ -33,14 +37,29 @@ export const countDartsInSession = (session: GameSession): number =>
 export const countTotalDartsThrown = (sessions: GameSession[]): number =>
   sessions.reduce((total, session) => total + countDartsInSession(session), 0)
 
+/**
+ * Non-finishing visits always count as 3 darts, including a first-dart bust.
+ * Only a checkout visit counts the darts actually thrown.
+ */
+const getThreeDartAverageVisitDartCount = (visit: Visit): number =>
+  visit.checkout ? getVisitDartCount(visit) : VISIT_SCORE_DART_COUNT
+
 export const getThreeDartAverage = (visits: Visit[]): number | null => {
   if (visits.length === 0) {
     return null
   }
 
-  const total = visits.reduce((sum, visit) => sum + visit.visitScore, 0)
+  const totalScore = visits.reduce((sum, visit) => sum + visit.visitScore, 0)
+  const totalDarts = visits.reduce(
+    (sum, visit) => sum + getThreeDartAverageVisitDartCount(visit),
+    0,
+  )
 
-  return total / visits.length
+  if (totalDarts === 0) {
+    return null
+  }
+
+  return (totalScore / totalDarts) * VISIT_SCORE_DART_COUNT
 }
 
 export interface BestThreeDartAverageLeg {
