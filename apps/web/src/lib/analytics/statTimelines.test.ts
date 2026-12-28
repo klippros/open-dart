@@ -72,7 +72,7 @@ describe('statTimelines', () => {
       'later:leg:1',
     ])
     expect(timeline.points[0]?.value).toBe(80)
-    expect(timeline.points[1]?.value).toBe(75)
+    expect(timeline.points[1]?.value).toBe(112.5)
     expect(timeline.points.map((point) => formatTimelineSecondary(point.secondaryValues))).toEqual([
       '(not finished)',
       '2 darts',
@@ -180,8 +180,8 @@ describe('statTimelines', () => {
       'best-of-three:leg:1',
       'best-of-three:leg:2',
     ])
-    expect(timeline.points[0]?.value).toBe(100)
-    expect(timeline.points[1]?.value).toBe(40)
+    expect(timeline.points[0]?.value).toBe(150)
+    expect(timeline.points[1]?.value).toBe(60)
     expect(timeline.points[0]?.sessionLabel).toBe('501 · Leg 1')
     expect(timeline.points[1]?.sessionLabel).toBe('501 · Leg 2')
   })
@@ -233,7 +233,7 @@ describe('statTimelines', () => {
 
     expect(timeline.points).toHaveLength(1)
     expect(timeline.points[0]?.sessionId).toBe('best-of-three:leg:1')
-    expect(timeline.points[0]?.value).toBe(100)
+    expect(timeline.points[0]?.value).toBe(150)
     expect(timeline.points[0]?.sessionLabel).toBe('501 · Leg 1')
   })
 

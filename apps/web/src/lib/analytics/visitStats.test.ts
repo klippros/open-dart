@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest'
+import { DartMultiplier } from '@open-dart/game/types/dart'
 import { GameModeId, GameStatus } from '@open-dart/game/types/gameMode'
 import { PlayerKind } from '@open-dart/game/types/player'
 import type { Visit } from '@open-dart/game/types/visit'
+import { VisitInputMode } from '@open-dart/game/types/visit'
+import { missDart, numberDart } from '@open-dart/game/testHelpers'
 import {
   getLegAndMatchAverages,
   getPrimaryPlayerVisits,
+  getThreeDartAverage,
   getVisitAverages,
 } from '@open-dart/analytics/visitStats'
 
@@ -45,6 +49,132 @@ describe('getPrimaryPlayerVisits', () => {
 
     expect(visits).toHaveLength(1)
     expect(visits[0]?.playerId).toBe('p1')
+  })
+})
+
+describe('getThreeDartAverage', () => {
+  it('counts a 1-dart checkout as one dart instead of a full visit', () => {
+    const visits = [
+      visit({
+        visitIndex: 0,
+        visitScore: 100,
+        scoreAfter: 401,
+        darts: [
+          numberDart(20, DartMultiplier.Triple),
+          numberDart(20, DartMultiplier.Single),
+          numberDart(20, DartMultiplier.Single),
+        ],
+      }),
+      visit({
+        visitIndex: 1,
+        visitScore: 100,
+        scoreBefore: 401,
+        scoreAfter: 301,
+        darts: [
+          numberDart(20, DartMultiplier.Triple),
+          numberDart(20, DartMultiplier.Single),
+          numberDart(20, DartMultiplier.Single),
+        ],
+      }),
+      visit({
+        visitIndex: 2,
+        visitScore: 100,
+        scoreBefore: 301,
+        scoreAfter: 201,
+        darts: [
+          numberDart(20, DartMultiplier.Triple),
+          numberDart(20, DartMultiplier.Single),
+          numberDart(20, DartMultiplier.Single),
+        ],
+      }),
+      visit({
+        visitIndex: 3,
+        visitScore: 100,
+        scoreBefore: 201,
+        scoreAfter: 101,
+        darts: [
+          numberDart(20, DartMultiplier.Triple),
+          numberDart(20, DartMultiplier.Single),
+          numberDart(20, DartMultiplier.Single),
+        ],
+      }),
+      visit({
+        visitIndex: 4,
+        visitScore: 60,
+        scoreBefore: 101,
+        scoreAfter: 41,
+        darts: [
+          numberDart(20, DartMultiplier.Triple),
+          numberDart(20, DartMultiplier.Single),
+          numberDart(20, DartMultiplier.Single),
+        ],
+      }),
+      visit({
+        visitIndex: 5,
+        visitScore: 1,
+        scoreBefore: 41,
+        scoreAfter: 40,
+        darts: [numberDart(1, DartMultiplier.Single), missDart(), missDart()],
+      }),
+      visit({
+        visitIndex: 6,
+        visitScore: 40,
+        scoreBefore: 40,
+        scoreAfter: 0,
+        checkout: true,
+        darts: [numberDart(20, DartMultiplier.Double)],
+      }),
+    ]
+
+    expect(getThreeDartAverage(visits)).toBeCloseTo((501 / 19) * 3, 10)
+  })
+
+  it('counts a first-dart bust as a full 3-dart visit', () => {
+    const visits = [
+      visit({
+        visitIndex: 0,
+        visitScore: 60,
+        scoreAfter: 441,
+        darts: [
+          numberDart(20, DartMultiplier.Triple),
+          numberDart(20, DartMultiplier.Single),
+          numberDart(20, DartMultiplier.Single),
+        ],
+      }),
+      visit({
+        visitIndex: 1,
+        visitScore: 0,
+        scoreBefore: 40,
+        scoreAfter: 40,
+        bust: true,
+        darts: [numberDart(20, DartMultiplier.Triple)],
+      }),
+    ]
+
+    expect(getThreeDartAverage(visits)).toBe(30)
+  })
+
+  it('keeps visit-score checkouts at 3 darts when finish darts were not logged', () => {
+    const visits = [
+      visit({
+        visitIndex: 0,
+        visitScore: 100,
+        scoreAfter: 401,
+        darts: [],
+        inputMode: VisitInputMode.VisitScore,
+      }),
+      visit({
+        visitIndex: 1,
+        visitScore: 40,
+        scoreBefore: 40,
+        scoreAfter: 0,
+        checkout: true,
+        darts: [],
+        inputMode: VisitInputMode.VisitScore,
+      }),
+    ]
+
+    expect(getThreeDartAverage(visits)).toBe(70)
   })
 })
 
