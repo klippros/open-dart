@@ -130,7 +130,7 @@ export const StatTimelineChart = ({ points, format, onPointClick }: StatTimeline
   const ignoreMouseActivationUntilRef = useRef(0)
   const plotValues = getPlotValues(points)
   const trailingAverages = getTrailingAverages(points)
-  const latestTrend = getLatestTrend(trailingAverages)
+  const latestTrend = getLatestTrend(points)
 
   useLayoutEffect(() => {
     const container = containerRef.current

@@ -23,6 +23,7 @@ import type { NinetyNineDartsStatGroup } from '@open-dart/analytics/ninetyNineVi
 import {
   getSessionCheckoutCount,
   getHighestOneTwentyOneCheckoutTarget,
+  getOneTwentyOneCheckoutCounts,
   getOneTwentyOneCheckoutRate,
 } from '@open-dart/analytics/oneTwentyOneVisitStats'
 import { getSessionCompletedAt, getSessionModeLabel } from '../history/sessionSummary'
@@ -155,6 +156,8 @@ export interface StatTimelinePoint {
   sessionLabel: string
   value: number | null
   secondaryValues: readonly StatTimelineSecondaryValue[]
+  /** Denominator for rate metrics (attempts or darts thrown). Defaults to 1. */
+  weight?: number
 }
 
 export interface StatTimeline {
@@ -178,6 +181,16 @@ const getX01PlayerStatsForVisits = (session: GameSession, visits: Visit[]) => {
     },
     session.config.doubleIn,
   )
+}
+
+const getX01LegMetricWeight = (slice: X01LegSlice, metric: StatMetricId): number => {
+  if (metric !== 'doubleCheckoutRate') {
+    return 1
+  }
+
+  const playerStats = getX01PlayerStatsForVisits(slice.session, slice.visits)
+
+  return playerStats?.doubleCheckout.attempts ?? 0
 }
 
 const getX01LegMetric = (slice: X01LegSlice, metric: StatMetricId): number | null => {
@@ -892,6 +905,7 @@ const buildX01TimelinePoints = (
       completedAt: getSessionCompletedAt(session),
       sessionLabel: getX01LegSessionLabel(slice, legs.length),
       value: getX01LegMetric(slice, metric),
+      weight: getX01LegMetricWeight(slice, metric),
       secondaryValues: readSecondaryValues(secondary, (secondaryMetric) =>
         getX01LegMetric(slice, secondaryMetric),
       ),
@@ -909,13 +923,59 @@ const buildX01TimelinePoints = (
 
       return left.legNumber - right.legNumber
     })
-    .map(({ sessionId, completedAt, sessionLabel, value, secondaryValues }) => ({
+    .map(({ sessionId, completedAt, sessionLabel, value, weight, secondaryValues }) => ({
       sessionId,
       completedAt,
       sessionLabel,
       value,
+      weight,
       secondaryValues,
     }))
+}
+
+const getCheckoutPracticeMetricWeight = (session: GameSession, metric: StatMetricId): number => {
+  if (metric !== 'checkoutRate') {
+    return 1
+  }
+
+  const visits = getPrimaryPlayerVisits(session)
+
+  return session.mode === GameModeId.OneTwentyOne
+    ? getOneTwentyOneCheckoutCounts(visits).attempts
+    : visits.length
+}
+
+const getPracticeSessionMetricWeight = (
+  session: GameSession,
+  selection: StatTimelineSelection,
+): number => {
+  const { metric, scope } = selection
+
+  if (scope.type === 'practice-checkout') {
+    return getCheckoutPracticeMetricWeight(session, metric)
+  }
+
+  if (metric === 'completionRate') {
+    return 1
+  }
+
+  if (metric !== 'hitRate' && metric !== 'bestHitRate') {
+    return 1
+  }
+
+  if (scope.type === 'practice-99-darts') {
+    return computeNinetyNineDartsSingleSessionStats(session)?.dartsThrown ?? 0
+  }
+
+  if (scope.type === 'practice-bull-run') {
+    return computeBullRunSingleSessionStats(session)?.dartsThrown ?? 0
+  }
+
+  if (scope.type === 'practice-hunter') {
+    return computeHunterPrimaryPlayerStats(session)?.dartsThrown ?? 0
+  }
+
+  return countDartsInSession(session)
 }
 
 const getPracticeSessionMetricValue = (
@@ -992,6 +1052,7 @@ export const buildStatTimeline = (
       completedAt: getSessionCompletedAt(session),
       sessionLabel: getSessionModeLabel(session),
       value: getPracticeSessionMetricValue(session, selection),
+      weight: getPracticeSessionMetricWeight(session, selection),
       secondaryValues: readSecondaryValues(selection.secondary ?? [], (metric) =>
         getPracticeSessionMetricValue(session, { ...selection, metric }),
       ),

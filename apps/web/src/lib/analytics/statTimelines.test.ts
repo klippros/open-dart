@@ -4,7 +4,7 @@ import type { GameSession } from '@open-dart/game/types/gameSession'
 import { PlayerKind } from '@open-dart/game/types/player'
 import { DartMultiplier } from '@open-dart/game/types/dart'
 import { BigNumbersRequiredHits } from '@open-dart/game/types/bigNumbers'
-import { numberDart } from '@open-dart/game/testHelpers'
+import { missDart, numberDart } from '@open-dart/game/testHelpers'
 import { buildStatTimeline, formatTimelineSecondary, hasPlottableTimeline } from './statTimelines'
 
 const sampleVisit = (
@@ -448,5 +448,46 @@ describe('statTimelines', () => {
 
     expect(timeline.points.map((point) => point.sessionId)).toEqual(['online:leg:1'])
     expect(timeline.points[0]?.value).toBe(60)
+  })
+
+  it('stores double-checkout attempts as timeline weights', () => {
+    const timeline = buildStatTimeline(
+      [
+        sampleSession({
+          id: 'many-misses',
+          completedAt: '2026-01-01T10:00:00.000Z',
+          visits: [
+            sampleVisit({
+              scoreBefore: 40,
+              scoreAfter: 40,
+              visitScore: 0,
+              darts: [missDart(), missDart(), missDart()],
+            }),
+          ],
+        }),
+        sampleSession({
+          id: 'one-dart-checkout',
+          completedAt: '2026-01-02T10:00:00.000Z',
+          visits: [
+            sampleVisit({
+              checkout: true,
+              scoreBefore: 40,
+              scoreAfter: 0,
+              visitScore: 40,
+              darts: [numberDart(20, DartMultiplier.Double)],
+            }),
+          ],
+        }),
+      ],
+      {
+        scope: { type: 'x01-501' },
+        metric: 'doubleCheckoutRate',
+        metricLabel: 'Checkouts',
+        scopeLabel: '501',
+      },
+    )
+
+    expect(timeline.points.map((point) => point.value)).toEqual([0, 100])
+    expect(timeline.points.map((point) => point.weight)).toEqual([3, 1])
   })
 })

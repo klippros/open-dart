@@ -7,12 +7,13 @@ import {
   STAT_TREND_WINDOW,
 } from './statTrend'
 
-const point = (value: number | null, id = 'session'): StatTimelinePoint => ({
+const point = (value: number | null, id = 'session', weight?: number): StatTimelinePoint => ({
   sessionId: id,
   completedAt: '2026-01-01T10:00:00.000Z',
   sessionLabel: 'Session',
   value,
   secondaryValues: [],
+  ...(weight === undefined ? {} : { weight }),
 })
 
 describe('getTrailingAverages', () => {
@@ -37,10 +38,32 @@ describe('getTrailingAverages', () => {
     expect(averages[10]).toBe(74)
   })
 
-  it('skips null values when filling the window', () => {
+  it('holds the previous trend across gaps', () => {
     const averages = getTrailingAverages([point(10), point(null), point(30), point(50)])
 
-    expect(averages).toEqual([10, null, 20, 30])
+    expect(averages).toEqual([10, 10, 20, 30])
+  })
+
+  it('leaves leading gaps empty until the first plottable point', () => {
+    expect(getTrailingAverages([point(null), point(40), point(null)])).toEqual([null, 40, 40])
+  })
+
+  it('pools rate denominators instead of averaging percentages equally', () => {
+    const averages = getTrailingAverages([point(5, 'leg-1', 20), point(100, 'leg-2', 1)])
+
+    expect(averages[0]).toBe(5)
+    expect(averages[1]).toBeCloseTo((2 / 21) * 100)
+  })
+
+  it('lets a 0/1 miss barely move the trend while 0/40 pulls it down hard', () => {
+    const afterOneMiss = getTrailingAverages([point(50, 'prior', 10), point(0, 'one-miss', 1)])
+    const afterFortyMisses = getTrailingAverages([
+      point(50, 'prior', 10),
+      point(0, 'forty-misses', 40),
+    ])
+
+    expect(afterOneMiss[1]).toBeCloseTo((5 / 11) * 100)
+    expect(afterFortyMisses[1]).toBeCloseTo(10)
   })
 })
 
@@ -56,18 +79,25 @@ describe('getTrendSampleCount', () => {
 
 describe('getLatestTrend', () => {
   it('returns null when there is no trend yet', () => {
-    expect(getLatestTrend([null])).toBeNull()
+    expect(getLatestTrend([point(null)])).toBeNull()
     expect(getLatestTrend([])).toBeNull()
   })
 
   it('returns the latest average and the sample count used', () => {
-    expect(getLatestTrend([40, 50, 55])).toEqual({ value: 55, sampleCount: 3 })
+    expect(getLatestTrend([point(40), point(60), point(50)])).toEqual({ value: 50, sampleCount: 3 })
+  })
+
+  it('does not count gap-filled slots toward the sample size', () => {
+    expect(getLatestTrend([point(40), point(null), point(60)])).toEqual({
+      value: 50,
+      sampleCount: 2,
+    })
   })
 
   it('caps the sample count at the window size', () => {
-    const averages = Array.from({ length: 15 }, () => 60)
+    const points = Array.from({ length: 15 }, (_, index) => point(60, `s-${index}`))
 
-    expect(getLatestTrend(averages, STAT_TREND_WINDOW)).toEqual({
+    expect(getLatestTrend(points, STAT_TREND_WINDOW)).toEqual({
       value: 60,
       sampleCount: 10,
     })

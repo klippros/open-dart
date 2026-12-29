@@ -7,25 +7,46 @@ export interface LatestTrend {
   sampleCount: number
 }
 
+interface WeightedSample {
+  value: number
+  weight: number
+}
+
+const getPointWeight = (point: StatTimelinePoint): number => point.weight ?? 1
+
+const getWeightedAverage = (samples: readonly WeightedSample[]): number | null => {
+  const weightSum = samples.reduce((total, sample) => total + sample.weight, 0)
+
+  if (weightSum === 0) {
+    return null
+  }
+
+  const weightedSum = samples.reduce((total, sample) => total + sample.value * sample.weight, 0)
+
+  return weightedSum / weightSum
+}
+
 export const getTrailingAverages = (
   points: StatTimelinePoint[],
   window: number = STAT_TREND_WINDOW,
 ): (number | null)[] => {
-  const recentValues: number[] = []
+  const recentSamples: WeightedSample[] = []
+  let previousAverage: number | null = null
 
   return points.map((point) => {
     if (point.value === null) {
-      return null
+      return previousAverage
     }
 
-    recentValues.push(point.value)
+    recentSamples.push({ value: point.value, weight: getPointWeight(point) })
 
-    if (recentValues.length > window) {
-      recentValues.shift()
+    if (recentSamples.length > window) {
+      recentSamples.shift()
     }
 
-    const sum = recentValues.reduce((total, value) => total + value, 0)
-    return sum / recentValues.length
+    previousAverage = getWeightedAverage(recentSamples) ?? previousAverage
+
+    return previousAverage
   })
 }
 
@@ -46,27 +67,30 @@ export const getTrendSampleCount = (
 }
 
 export const getLatestTrend = (
-  averages: (number | null)[],
+  points: StatTimelinePoint[],
   window: number = STAT_TREND_WINDOW,
 ): LatestTrend | null => {
-  let latestValue: number | null = null
-  let nonNullAverageCount = 0
+  const averages = getTrailingAverages(points, window)
+  let latestIndex = -1
 
-  for (const average of averages) {
-    if (average === null) {
-      continue
+  for (let index = 0; index < points.length; index += 1) {
+    if (points[index]?.value !== null && points[index]?.value !== undefined) {
+      latestIndex = index
     }
-
-    latestValue = average
-    nonNullAverageCount += 1
   }
 
-  if (latestValue === null) {
+  if (latestIndex === -1) {
+    return null
+  }
+
+  const latestValue = averages[latestIndex]
+
+  if (latestValue === null || latestValue === undefined) {
     return null
   }
 
   return {
     value: latestValue,
-    sampleCount: Math.min(nonNullAverageCount, window),
+    sampleCount: getTrendSampleCount(points, latestIndex, window),
   }
 }
